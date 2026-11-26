@@ -63,8 +63,15 @@ const char *PING_URL = "/api/ping";
 #define RELAY_ON  HIGH
 #define RELAY_OFF LOW
 
-// Fan relay pin (HIGH = fan ON) — connect a 5V relay IN2 pin here
+// Fan relay pin (Active-LOW: LOW = fan ON, HIGH = fan OFF) — connect 5V relay IN2 to GPIO 23
 #define FAN_RELAY_PIN 23
+#define FAN_RELAY_ON  LOW
+#define FAN_RELAY_OFF HIGH
+
+// Dedicated Peltier cooler + heatsink fan relay pin (Active-LOW: LOW = cooler ON, HIGH = cooler OFF) — connect relay IN3 to GPIO 18
+#define PELTIER_RELAY_PIN 18
+#define PELTIER_RELAY_ON  LOW
+#define PELTIER_RELAY_OFF HIGH
 
 // Heat light relay pin (HIGH = light ON) — incandescent / ceramic heat bulb
 #define HEAT_LIGHT_PIN 19
@@ -72,8 +79,10 @@ const char *PING_URL = "/api/ping";
 // Hysteresis: light turns ON below temp_min, OFF once temp >= temp_min + this
 const float HEAT_LIGHT_HYSTERESIS_C = 1.0f;
 
-// Send sensor reading every 5 seconds
+// Send sensor reading every 5 seconds, but poll manual relay commands every 1.2 seconds for instant response
 const uint32_t UPDATE_INTERVAL_MS = 5000;
+const uint32_t CONTROL_POLL_INTERVAL_MS = 1200;
+static uint32_t lastControlPollTick = 0;
 
 // BOOT button – hold ~3 s on power-up to erase saved Wi-Fi
 #ifndef WIFI_CLEAR_PIN
@@ -122,16 +131,18 @@ static float serverHumMax = 95.0f;
 static bool serverTargetsValid = false;
 
 // ---------------------------------------------------------------------------
-// MISTING STATE
+// MISTING STATE (IN1 / GPIO 5)
 // ---------------------------------------------------------------------------
 bool mistingStatus = false;
-bool autoIncubation = false; // false=fruiting, true=incubation
+bool mistingAutoMode = true;         // true=auto (sensor-driven), false=manual (never auto-turn off!)
+bool mistingServerDesiredOn = false; // manual command from dashboard
+bool autoIncubation = false;         // false=fruiting, true=incubation
 
 // ---------------------------------------------------------------------------
-// FAN STATE
+// SEPARATE FAN STATE (IN2 / GPIO 23)
 // ---------------------------------------------------------------------------
 bool fanStatus = false;
-bool fanAutoMode = true;         // true=auto (ESP32 decides), false=manual
+bool fanAutoMode = true;         // true=auto (ESP32 FAE & dehumidify), false=manual
 bool fanServerDesiredOn = false; // manual command from dashboard
 
 // FAE (Fresh Air Exchange) — auto interval cycling
@@ -140,6 +151,13 @@ const uint32_t FAE_BURST_MS = 2UL * 60UL * 1000UL;     // 2 minutes on
 const uint32_t FAE_INTERVAL_MS = 15UL * 60UL * 1000UL; // every 15 minutes
 static uint32_t fanLastCycleStartMs = 0;
 static uint32_t fanBurstUntilMs = 0;
+
+// ---------------------------------------------------------------------------
+// PELTIER COOLER STATE (IN3 / GPIO 18)
+// ---------------------------------------------------------------------------
+bool coolerStatus = false;
+bool coolerAutoMode = true;         // true=auto (ON > tempMax, OFF <= target), false=manual
+bool coolerServerDesiredOn = false; // manual command from dashboard
 
 // ---------------------------------------------------------------------------
 // HEAT LIGHT STATE
@@ -437,6 +455,8 @@ static bool postSensorData(float temperature, float humidity, bool misting) {
   doc["humidity"] = humidity;
   doc["misting_system"] = misting;
   doc["fan_system"] = fanStatus;
+  doc["cooler_system"] = coolerStatus;
+  doc["active_low_v2"] = true;
   doc["wifi_rssi"] = WiFi.RSSI();
   doc["misting_source"] = mistingSource;
   doc["misting_reason"] = mistingReason;
@@ -513,6 +533,8 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
     const char *mode = doc["desired_mode"].as<const char *>();
     *outIsAuto = (mode && strcmp(mode, "auto") == 0);
   }
+  mistingServerDesiredOn = *outOn;
+  mistingAutoMode = *outIsAuto;
 
   // Profile (incubation vs fruiting)
   if (doc.containsKey("desired_profile")) {
@@ -551,12 +573,20 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
     }
   }
 
-  // Fan override from /api/misting/status
+  // Separate Fan override (IN2 / GPIO 23) from /api/misting/status
   if (doc.containsKey("fan_desired_on"))
     fanServerDesiredOn = doc["fan_desired_on"].as<bool>();
   if (doc.containsKey("fan_desired_mode")) {
     const char *fm = doc["fan_desired_mode"].as<const char *>();
     fanAutoMode = !(fm && strcmp(fm, "manual") == 0);
+  }
+
+  // Peltier Cooler override (IN3 / GPIO 18) from /api/misting/status
+  if (doc.containsKey("cooler_desired_on"))
+    coolerServerDesiredOn = doc["cooler_desired_on"].as<bool>();
+  if (doc.containsKey("cooler_desired_mode")) {
+    const char *cm = doc["cooler_desired_mode"].as<const char *>();
+    coolerAutoMode = !(cm && strcmp(cm, "manual") == 0);
   }
 
   return true;
@@ -799,11 +829,13 @@ void setup() {
   digitalWrite(RELAY_PIN, RELAY_OFF);
   Serial.println("  ✓ Relay (GPIO 5) initialised — OFF");
 
-  // --- Fan relay ---
+  // --- Fan & Peltier cooler relays (Active-LOW: start HIGH = OFF) ---
   pinMode(FAN_RELAY_PIN, OUTPUT);
-  digitalWrite(FAN_RELAY_PIN, LOW);
+  digitalWrite(FAN_RELAY_PIN, FAN_RELAY_OFF);
+  pinMode(PELTIER_RELAY_PIN, OUTPUT);
+  digitalWrite(PELTIER_RELAY_PIN, PELTIER_RELAY_OFF);
   fanLastCycleStartMs = millis(); // start FAE cycle timer now
-  Serial.println("  ✓ Fan relay (GPIO 23) initialised — OFF");
+  Serial.println("  ✓ Fan relay (GPIO 23) & Peltier relay (GPIO 18) initialised — OFF (Active-LOW)");
 
   // --- Heat light relay ---
   pinMode(HEAT_LIGHT_PIN, OUTPUT);
@@ -833,9 +865,36 @@ void loop() {
     reconnectWiFi();
 
   const uint32_t now = millis();
-  if (now - lastTick < UPDATE_INTERVAL_MS)
+
+  // Fast 1.2s manual command poll between 5s telemetry ticks so dashboard button clicks respond rapidly
+  if (now - lastTick < UPDATE_INTERVAL_MS) {
+    if (now - lastControlPollTick >= CONTROL_POLL_INTERVAL_MS) {
+      lastControlPollTick = now;
+      bool fastOn = false, fastAuto = true;
+      if (pollMistingStatus(&fastOn, &fastAuto)) {
+        if (!fastAuto && fastOn != mistingStatus) {
+          mistingSource = "manual";
+          mistingReason = "";
+          mistUntilMs = 0;
+          applyMistingToRelay(fastOn);
+          Serial.printf("  [FAST MANUAL] Misting (IN1/GPIO5) -> %s\n", fastOn ? "ON" : "OFF");
+        }
+        if (!fanAutoMode && fanServerDesiredOn != fanStatus) {
+          fanStatus = fanServerDesiredOn;
+          digitalWrite(FAN_RELAY_PIN, fanStatus ? FAN_RELAY_ON : FAN_RELAY_OFF);
+          Serial.printf("  [FAST MANUAL] Separate Fan (IN2/GPIO23) -> %s\n", fanStatus ? "ON" : "OFF");
+        }
+        if (!coolerAutoMode && coolerServerDesiredOn != coolerStatus) {
+          coolerStatus = coolerServerDesiredOn;
+          digitalWrite(PELTIER_RELAY_PIN, coolerStatus ? PELTIER_RELAY_ON : PELTIER_RELAY_OFF);
+          Serial.printf("  [FAST MANUAL] Peltier Cooler (IN3/GPIO18) -> %s\n", coolerStatus ? "ON" : "OFF");
+        }
+      }
+    }
     return;
+  }
   lastTick = now;
+  lastControlPollTick = now;
 
   // --- Read SHT31 (with built-in anti-condensation heater pulse above 96% RH) ---
   static bool shtHeaterActive = false;
@@ -895,72 +954,100 @@ void loop() {
 
   // --- Poll server for misting command + species targets ---
   bool serverOn = false, serverAuto = true;
-  const bool hasServer = pollMistingStatus(&serverOn, &serverAuto);
+  pollMistingStatus(&serverOn, &serverAuto);
 
-  // --- Apply misting ---
-  if (hasServer && !serverAuto) {
-    // MANUAL override from dashboard
+  // --- Apply misting (IN1 / GPIO 5) ---
+  // Persistent mistingAutoMode ensures Misting NEVER falls back to auto-turn-off in Manual mode
+  // even if a single poll request times out or humidity reaches 95%
+  if (!mistingAutoMode) {
+    // MANUAL override from dashboard — stays ON until user explicitly turns it OFF
     mistingSource = "manual";
     mistingReason = "";
     mistUntilMs = 0;
-    if (serverOn != mistingStatus)
-      applyMistingToRelay(serverOn);
-    Serial.printf("  [MANUAL] Relay -> %s\n", serverOn ? "ON" : "OFF");
+    if (mistingServerDesiredOn != mistingStatus)
+      applyMistingToRelay(mistingServerDesiredOn);
+    Serial.printf("  [MISTING MANUAL (IN1/GPIO5)] Relay -> %s\n", mistingServerDesiredOn ? "ON" : "OFF");
   } else {
     // AUTO — decide based on current sensor + species profile
+    mistingSource = "auto";
     handleAutoMisting(temperature, humidity, now);
   }
 
-  // --- Apply fan ---
+  // --- 1. Apply Separate Fan (IN2 / GPIO 23, Active-LOW) ---
   if (!fanAutoMode) {
-    // MANUAL fan override from dashboard
+    // MANUAL override from dashboard
     if (fanServerDesiredOn != fanStatus) {
       fanStatus = fanServerDesiredOn;
-      digitalWrite(FAN_RELAY_PIN, fanStatus ? HIGH : LOW);
-      delay(200); // settle after relay toggle
-      Serial.printf("  [FAN MANUAL] -> %s\n", fanStatus ? "ON" : "OFF");
+      digitalWrite(FAN_RELAY_PIN, fanStatus ? FAN_RELAY_ON : FAN_RELAY_OFF);
+      delay(200);
+      Serial.printf("  [SEPARATE FAN MANUAL (IN2/GPIO23)] -> %s\n", fanStatus ? "ON" : "OFF");
     }
   } else {
-    // AUTO fan: FAE interval cycling + over-temperature / over-humidity override
+    // AUTO Fresh Air Exchange (FAE) & Excess Humidity Purge for Separate Fan (IN2 / GPIO 23)
     const MushroomProfile &p = activeProfile();
+    float humMax = serverTargetsValid
+                       ? serverHumMax
+                       : (autoIncubation ? p.inc_hum_max : p.hum_max);
+    bool wantFan = false;
+
+    if (humidity > humMax) {
+      wantFan = true; // purge excess humidity
+    } else if (!autoIncubation) {
+      // Fruiting FAE cycle: 2 minutes ON every 15 minutes
+      if (fanBurstUntilMs > 0 && now < fanBurstUntilMs) {
+        wantFan = true;
+      } else if (now - fanLastCycleStartMs >= FAE_INTERVAL_MS) {
+        fanLastCycleStartMs = now;
+        fanBurstUntilMs = now + FAE_BURST_MS;
+        wantFan = true;
+      } else {
+        fanBurstUntilMs = 0;
+      }
+    }
+
+    if (wantFan != fanStatus) {
+      fanStatus = wantFan;
+      digitalWrite(FAN_RELAY_PIN, fanStatus ? FAN_RELAY_ON : FAN_RELAY_OFF);
+      delay(200);
+      Serial.printf("  [SEPARATE FAN AUTO (IN2/GPIO23)] -> %s\n", fanStatus ? "ON" : "OFF");
+    }
+  }
+
+  // --- 2. Apply TEC1-12706 Peltier Cooler + Heatsink Fan (IN3 / GPIO 18, Active-LOW) ---
+  if (!coolerAutoMode) {
+    // MANUAL override from dashboard
+    if (coolerServerDesiredOn != coolerStatus) {
+      coolerStatus = coolerServerDesiredOn;
+      digitalWrite(PELTIER_RELAY_PIN, coolerStatus ? PELTIER_RELAY_ON : PELTIER_RELAY_OFF);
+      delay(200);
+      Serial.printf("  [PELTIER COOLER MANUAL (IN3/GPIO18)] -> %s\n", coolerStatus ? "ON" : "OFF");
+    }
+  } else {
+    // AUTO Thermostatic Cooling for TEC1-12706 Peltier Kit (IN3 / GPIO 18):
+    // Turns ON when air temperature exceeds target tempMax,
+    // and turns OFF as soon as air cools down to <= target tempMax (with 0.5°C hysteresis).
+    const MushroomProfile &p = activeProfile();
+    float tempMin = serverTargetsValid
+                        ? serverTempMin
+                        : (autoIncubation ? p.inc_temp_min : p.temp_min);
     float tempMax = serverTargetsValid
                         ? serverTempMax
                         : (autoIncubation ? p.inc_temp_max : p.temp_max);
-    float humMax  = autoIncubation ? p.inc_hum_max : p.hum_max;
-    bool needContinuousFan = (temperature > tempMax) || (humidity > humMax);
 
-    if (needContinuousFan) {
-      // Keep fan running continuously while overtemp or over-humidity
-      if (!fanStatus) {
-        fanStatus = true;
-        digitalWrite(FAN_RELAY_PIN, HIGH);
-        delay(200);
-        Serial.printf("  [FAN AUTO] ON — temp %.1f°C (max %.1f°C) | hum %.1f%% (max %.1f%%)\n",
-                      temperature, tempMax, humidity, humMax);
-      }
-      // Reset FAE cycle so it doesn't cut off mid-cooling/dehumidifying
-      fanLastCycleStartMs = now;
-      fanBurstUntilMs = 0;
-    } else {
-      // FAE interval cycling
-      if (fanBurstUntilMs > 0 && now >= fanBurstUntilMs) {
-        // Burst finished — turn off, reset cycle timer
-        fanStatus = false;
-        digitalWrite(FAN_RELAY_PIN, LOW);
-        delay(200);
-        fanBurstUntilMs = 0;
-        fanLastCycleStartMs = now;
-        Serial.println("  [FAN AUTO] FAE burst complete — OFF");
-      } else if (fanBurstUntilMs == 0 &&
-                 (now - fanLastCycleStartMs) >= FAE_INTERVAL_MS) {
-        // Time for another FAE burst
-        fanStatus = true;
-        digitalWrite(FAN_RELAY_PIN, HIGH);
-        delay(200);
-        fanBurstUntilMs = now + FAE_BURST_MS;
-        Serial.printf("  [FAN AUTO] FAE burst started — ON for %lu s\n",
-                      FAE_BURST_MS / 1000);
-      }
+    float coolOffTarget = max(tempMin, tempMax - 0.5f);
+
+    if (!coolerStatus && temperature > tempMax) {
+      coolerStatus = true;
+      digitalWrite(PELTIER_RELAY_PIN, PELTIER_RELAY_ON);
+      delay(200);
+      Serial.printf("  [PELTIER COOLER AUTO (IN3/GPIO18)] ON — air temp %.1f°C > target max %.1f°C\n",
+                    temperature, tempMax);
+    } else if (coolerStatus && temperature <= coolOffTarget) {
+      coolerStatus = false;
+      digitalWrite(PELTIER_RELAY_PIN, PELTIER_RELAY_OFF);
+      delay(200);
+      Serial.printf("  [PELTIER COOLER AUTO (IN3/GPIO18)] OFF — air cooled to %.1f°C (<= target %.1f°C)\n",
+                    temperature, coolOffTarget);
     }
   }
 
@@ -972,8 +1059,8 @@ void loop() {
   handleHeatLight(temperature, humidity);
 
   Serial.printf(
-      "[STATUS] Misting: %s  |  Fan: %s  |  Heat light: %s  |  Source: %s\n",
+      "[STATUS] Misting: %s  |  Separate Fan (IN2): %s  |  Peltier Cooler (IN3): %s  |  Heat light: %s\n",
       mistingStatus ? "ON" : "OFF", fanStatus ? "ON" : "OFF",
-      heatLightStatus ? "ON" : "OFF", mistingSource);
+      coolerStatus ? "ON" : "OFF", heatLightStatus ? "ON" : "OFF");
   Serial.println("----------------------------------------\n");
 }

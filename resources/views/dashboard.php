@@ -179,12 +179,14 @@
                     <span class="sidebar-label">Sensor Data</span>
                 </a>
             </li>
+            <?php if ($isUserAdmin): ?>
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-exports" onclick="showSection('exports'); setSidebarActive(this); return false;">
                     <span class="sidebar-icon"><i class="fas fa-file-csv"></i></span>
-                    <span class="sidebar-label">Export & Analytics</span>
+                    <span class="sidebar-label">Export &amp; Analytics</span>
                 </a>
             </li>
+            <?php endif; ?>
         </ul>
         <div class="sidebar-section-title">Growing & Hardware</div>
         <ul class="sidebar-menu">
@@ -243,7 +245,7 @@
     <!-- Overview (Dashboard page only) -->
     <div id="overview-section">
         <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-sm-6 col-lg-4 col-xl">
             <div class="stat-card" id="temperature-card">
                 <div class="stat-icon"><i class="fas fa-thermometer-half"></i></div>
                 <div class="text-center">
@@ -263,7 +265,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-sm-6 col-lg-4 col-xl">
             <div class="stat-card" id="humidity-card">
                 <div class="stat-icon"><i class="fas fa-tint"></i></div>
                 <div class="text-center">
@@ -283,7 +285,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-sm-6 col-lg-4 col-xl">
             <div class="stat-card" id="misting-card">
                 <div class="stat-icon"><i class="fas fa-spray-can"></i></div>
                 <div class="text-center">
@@ -308,7 +310,7 @@
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
-                            <span class="d-block small text-muted mb-1">ESP32 control mode</span>
+                            <span class="d-block small text-muted mb-1">ESP32 IN1 (GPIO 5)</span>
                             <span class="misting-auto-status" id="misting-auto-status">Loading…</span>
                         </div>
                     </div>
@@ -316,36 +318,71 @@
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-3">
+        <!-- Separate Exhaust / FAE Fan Card (IN2 / GPIO 23) -->
+        <div class="col-sm-6 col-lg-6 col-xl">
             <div class="stat-card" id="fan-card">
                 <div class="stat-icon"><i class="fas fa-fan"></i></div>
                 <div class="text-center">
-                    <div class="stat-label">Exhaust / FAE Fan</div>
+                    <div class="stat-label">Separate Fan</div>
                     <div class="stat-value" id="fan-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="fan-badge">Auto Ready</span>
 
                     <!-- Fan Mode Buttons: Auto & Manual -->
                     <div class="misting-mode-selector-wrapper mt-3 mb-2">
                         <div class="misting-mode-selector" role="group" aria-label="Fan Control Mode">
-                            <button type="button" class="misting-mode-btn active" id="fan-mode-auto-btn" onclick="setFanMode('auto')" title="Switch to Automatic (FAE + cooling) fan control">
+                            <button type="button" class="misting-mode-btn active" id="fan-mode-auto-btn" onclick="setFanMode('auto')" title="Switch Separate Fan (IN2 / GPIO 23) to Automatic FAE mode">
                                 <i class="fas fa-robot me-1"></i> Auto
                             </button>
-                            <button type="button" class="misting-mode-btn" id="fan-mode-manual-btn" onclick="setFanMode('manual')" title="Switch to Manual fan relay control">
+                            <button type="button" class="misting-mode-btn" id="fan-mode-manual-btn" onclick="setFanMode('manual')" title="Switch Separate Fan (IN2 / GPIO 23) to Manual mode">
                                 <i class="fas fa-hand-pointer me-1"></i> Manual
                             </button>
                         </div>
                     </div>
 
                     <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="fan-btn" onclick="toggleFan()" title="ESP32 manages FAE & cooling in Auto mode. Click to toggle in Manual mode.">
+                        <button class="control-btn auto-standby" id="fan-btn" onclick="toggleFan()" title="ESP32 manages Fresh Air Exchange on IN2 (GPIO 23). Click to toggle in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
-                            <span class="d-block small text-muted mb-1">ESP32 fan control</span>
+                            <span class="d-block small text-muted mb-1">ESP32 IN2 (GPIO 23)</span>
                             <span class="misting-auto-status" id="fan-auto-status">Loading…</span>
                         </div>
                     </div>
                     <div class="last-update" id="fan-update"></div>
+                </div>
+            </div>
+        </div>
+        <!-- Dedicated Peltier Cooler Card (IN3 / GPIO 18) -->
+        <div class="col-sm-6 col-lg-6 col-xl">
+            <div class="stat-card" id="cooler-card">
+                <div class="stat-icon"><i class="fas fa-snowflake"></i></div>
+                <div class="text-center">
+                    <div class="stat-label">Peltier Cooler</div>
+                    <div class="stat-value" id="cooler-status" style="font-size: 1.8rem;">AUTO</div>
+                    <span class="status-badge status-auto" id="cooler-badge">Auto Ready</span>
+
+                    <!-- Cooler Mode Buttons: Auto & Manual -->
+                    <div class="misting-mode-selector-wrapper mt-3 mb-2">
+                        <div class="misting-mode-selector" role="group" aria-label="Peltier Cooler Control Mode">
+                            <button type="button" class="misting-mode-btn active" id="cooler-mode-auto-btn" onclick="setCoolerMode('auto')" title="Switch Peltier Cooler (IN3 / GPIO 18) to Automatic thermostatic cooling">
+                                <i class="fas fa-robot me-1"></i> Auto
+                            </button>
+                            <button type="button" class="misting-mode-btn" id="cooler-mode-manual-btn" onclick="setCoolerMode('manual')" title="Switch Peltier Cooler (IN3 / GPIO 18) to Manual mode">
+                                <i class="fas fa-hand-pointer me-1"></i> Manual
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-column align-items-center mt-1">
+                        <button class="control-btn auto-standby" id="cooler-btn" onclick="toggleCooler()" title="ESP32 regulates Peltier Cooler + Heatsink Fan on IN3 (GPIO 18). Click to toggle in Manual mode.">
+                            <i class="fas fa-robot me-2"></i>Auto Regulating
+                        </button>
+                        <div class="misting-mode-info">
+                            <span class="d-block small text-muted mb-1">ESP32 IN3 (GPIO 18)</span>
+                            <span class="misting-auto-status" id="cooler-auto-status">Loading…</span>
+                        </div>
+                    </div>
+                    <div class="last-update" id="cooler-update"></div>
                 </div>
             </div>
         </div>
@@ -451,16 +488,30 @@
                             <canvas id="dashboard-th-chart"></canvas>
                         </div>
 
-                        <!-- Live Temperature & Humidity Telemetry Logs (Simplified) -->
+                        <!-- Live Temperature & Humidity Telemetry Logs (with Auto vs Manual Tabs & Contextual Export) -->
                         <div class="dashboard-logs-wrap mt-3" id="dash-logs-container">
                             <div class="d-flex justify-content-between align-items-center mb-2 px-1 flex-wrap gap-2">
-                                <div class="d-flex align-items-center gap-2">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
                                     <span class="fw-semibold text-light" style="font-size: 0.88rem;">
                                         <i class="fas fa-table-list me-1 text-success"></i>Sensor Readings Log
                                     </span>
                                     <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25" id="dash-interval-badge" style="font-size: 0.7rem;">Live Readings</span>
+                                    <!-- Clear Separation: All vs Automatic (IoT) vs Manual Readings -->
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Reading source filter">
+                                        <button type="button" class="btn btn-outline-secondary py-0 px-2 active dash-source-tab" data-source="all" onclick="setSensorSourceFilter('all')" style="font-size: 0.72rem;">All</button>
+                                        <button type="button" class="btn btn-outline-info py-0 px-2 dash-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')" style="font-size: 0.72rem;"><i class="fas fa-microchip me-1"></i>Automatic (IoT)</button>
+                                        <button type="button" class="btn btn-outline-warning py-0 px-2 dash-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')" style="font-size: 0.72rem;"><i class="fas fa-pen-to-square me-1"></i>Manual</button>
+                                    </div>
                                 </div>
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <?php if ($isUserAdmin): ?>
+                                    <!-- Contextual Quick Export right next to Overview Sensor Log (Admin Only) -->
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Export sensor readings">
+                                        <button type="button" onclick="openContextualExport('sensor', 'pdf')" class="btn btn-outline-danger py-0 px-2" title="Export Sensor Log as PDF" style="font-size: 0.72rem;"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                        <button type="button" onclick="openContextualExport('sensor', 'excel')" class="btn btn-outline-success py-0 px-2" title="Export Sensor Log as Excel" style="font-size: 0.72rem;"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                        <button type="button" onclick="openContextualExport('sensor', 'csv')" class="btn btn-outline-primary py-0 px-2" title="Export Sensor Log as CSV" style="font-size: 0.72rem;"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                                    </div>
+                                    <?php endif; ?>
                                     <label for="dash-interval-select" class="small text-muted mb-0">Average:</label>
                                     <select id="dash-interval-select" class="form-select form-select-sm py-0" style="width: auto; font-size: 0.76rem;">
                                         <option value="raw" selected>Live (Every 5s)</option>
@@ -481,6 +532,7 @@
                                     <thead class="sticky-top" style="background: rgba(18, 20, 28, 0.96); backdrop-filter: blur(8px);">
                                         <tr>
                                             <th scope="col">Time / Period</th>
+                                            <th scope="col">Reading Source</th>
                                             <th scope="col"><i class="fas fa-thermometer-half me-1 text-danger"></i>Temperature (°C)</th>
                                             <th scope="col"><i class="fas fa-tint me-1 text-info"></i>Humidity (%)</th>
                                             <th scope="col">Status</th>
@@ -488,7 +540,7 @@
                                     </thead>
                                     <tbody id="dashboard-history-body">
                                         <tr>
-                                            <td colspan="4" class="text-center text-muted py-3">
+                                            <td colspan="5" class="text-center text-muted py-3">
                                                 <i class="fas fa-spinner fa-spin me-2"></i>Loading sensor readings...
                                             </td>
                                         </tr>
@@ -523,29 +575,42 @@
                 </div>
                 <div class="collapse" id="overviewManualSensorCollapse">
                     <div class="card-body border-bottom border-secondary" style="background: rgba(16, 185, 129, 0.05);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-semibold text-warning"><i class="fas fa-pen-to-square me-1"></i>Log Manual Temperature &amp; Humidity Reading</span>
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('overviewManualSensorCollapse')" title="Close manual reading form">
+                                <i class="fas fa-times me-1"></i>Close
+                            </button>
+                        </div>
                         <form id="overviewManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-4 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-temp-overview" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
                                 <input type="number" id="manual-temp-overview" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
                             </div>
-                            <div class="col-md-4 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-hum-overview" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
                                 <input type="number" id="manual-hum-overview" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
                             </div>
-                            <div class="col-md-2 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-box-overview" class="form-label small mb-1">Incubator Box</label>
                                 <select id="manual-box-overview" class="form-select form-select-sm">
                                     <option value="box_a">Incubator Box A</option>
                                 </select>
                             </div>
-                            <div class="col-md-2 col-sm-6">
-                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Reading</button>
+                            <div class="col-md-3 col-sm-6 d-flex gap-1">
+                                <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Save Reading</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('overviewManualSensorCollapse')">Cancel</button>
                             </div>
                         </form>
                     </div>
                 </div>
                 <div class="collapse" id="overviewBatchCollapse">
                     <div class="card-body border-bottom border-secondary" style="background: rgba(16, 185, 129, 0.05);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-semibold text-success"><i class="fas fa-folder-plus me-1"></i>Register New Spawn Batch</span>
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('overviewBatchCollapse')" title="Close batch registration form">
+                                <i class="fas fa-times me-1"></i>Close
+                            </button>
+                        </div>
                         <form id="overviewBatchForm" class="row g-2 align-items-end">
                             <div class="col-md-3 col-sm-6">
                                 <label for="overview-batch-name" class="form-label small mb-1">Batch ID/Name</label>
@@ -568,8 +633,9 @@
                                 <label for="overview-batch-bags" class="form-label small mb-1">Bags Count (Max 5)</label>
                                 <input type="number" id="overview-batch-bags" class="form-control form-control-sm" min="1" max="5" value="5" required>
                             </div>
-                            <div class="col-md-2">
-                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Register</button>
+                            <div class="col-md-2 d-flex gap-1">
+                                <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Register</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('overviewBatchCollapse')" title="Close">✕</button>
                             </div>
                         </form>
                     </div>
@@ -765,51 +831,49 @@
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <span class="fw-semibold">Sensor Data</span>
-                        <small class="text-muted d-block" id="history-subtitle">Simplified temperature &amp; humidity readings</small>
+                        <span class="fw-semibold"><i class="fas fa-database me-2 text-info"></i>Sensor Data &amp; Telemetry Logs</span>
+                        <small class="text-muted d-block" id="history-subtitle">Automatic IoT sensor readings &amp; manual inspection logs</small>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-success py-1 px-2" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
-                            <i class="fas fa-plus me-1"></i> Log Manual Reading
+                        <?php if ($isUserAdmin): ?>
+                        <!-- Contextual Export Placed Directly on the Sensor Data Log (Admin Only) -->
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Export Sensor Data">
+                            <button type="button" onclick="openContextualExport('sensor', 'pdf')" class="btn btn-danger" title="Export filtered sensor log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                            <button type="button" onclick="openContextualExport('sensor', 'excel')" class="btn btn-success" title="Export filtered sensor log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                            <button type="button" onclick="openContextualExport('sensor', 'csv')" class="btn btn-primary" title="Export filtered sensor log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                        </div>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
+                            <i class="fas fa-pen-to-square me-1"></i> Log Manual Reading
                         </button>
-                        <label for="history-interval-select" class="form-label small text-muted mb-0 text-nowrap">Average</label>
-                        <select id="history-interval-select" class="form-select form-select-sm" style="width: auto;">
-                            <option value="raw" selected>Live (Every 5s)</option>
-                            <option value="5m">5 Mins Avg</option>
-                            <option value="30m">30 Mins Avg</option>
-                            <option value="1h">1 Hour Avg</option>
-                            <option value="1d">1 Day Avg</option>
-                            <option value="1w">1 Week Avg</option>
-                            <option value="1mo">1 Month Avg</option>
-                        </select>
-                        <label for="history-limit-select" class="form-label small text-muted mb-0 text-nowrap">Rows</label>
-                        <select id="history-limit-select" class="form-select form-select-sm form-select-sm-inline">
-                            <option value="15" selected>15</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                        </select>
                     </div>
                 </div>
                 <div class="collapse border-bottom border-secondary" id="historyManualSensorCollapse">
                     <div class="card-body" style="background: rgba(16, 185, 129, 0.05);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="small fw-semibold text-warning"><i class="fas fa-pen-to-square me-1"></i>Log Manual Temperature &amp; Humidity Reading</span>
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('historyManualSensorCollapse')" title="Close manual reading form">
+                                <i class="fas fa-times me-1"></i>Close
+                            </button>
+                        </div>
                         <form id="historyManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-4 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-temp-history" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
                                 <input type="number" id="manual-temp-history" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
                             </div>
-                            <div class="col-md-4 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-hum-history" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
                                 <input type="number" id="manual-hum-history" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
                             </div>
-                            <div class="col-md-2 col-sm-6">
+                            <div class="col-md-3 col-sm-6">
                                 <label for="manual-box-history" class="form-label small mb-1">Incubator Box</label>
                                 <select id="manual-box-history" class="form-select form-select-sm">
                                     <option value="box_a">Incubator Box A</option>
                                 </select>
                             </div>
-                            <div class="col-md-2 col-sm-6">
-                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Reading</button>
+                            <div class="col-md-3 col-sm-6 d-flex gap-1">
+                                <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Save Reading</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('historyManualSensorCollapse')">Cancel</button>
                             </div>
                         </form>
                     </div>
@@ -844,7 +908,7 @@
                             </div>
                         </div>
 
-                        <div class="row g-3">
+                        <div class="row g-3 mb-3">
                             <div class="col-12">
                                 <div class="glass-card p-3 sensor-chart-card">
                                     <div class="d-flex justify-content-between align-items-center mb-2">
@@ -857,20 +921,100 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- Dedicated Source Tabs + Filter & Sort Controls for Sensor Logs -->
+                        <div class="p-2 rounded border border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.45);">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 pb-2 border-bottom border-secondary border-opacity-20">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="small text-muted fw-semibold"><i class="fas fa-layer-group me-1"></i>Reading Type:</span>
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Sensor Source Separation">
+                                        <button type="button" class="btn btn-outline-light active history-source-tab" data-source="all" onclick="setSensorSourceFilter('all')">
+                                            All Readings <span class="badge bg-secondary ms-1" id="history-count-all">0</span>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-info history-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')">
+                                            <i class="fas fa-microchip me-1"></i>Automatic Readings (IoT) <span class="badge bg-info text-dark ms-1" id="history-count-auto">0</span>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-warning history-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')">
+                                            <i class="fas fa-pen-to-square me-1"></i>Manual Readings <span class="badge bg-warning text-dark ms-1" id="history-count-manual">0</span>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="small text-muted" id="history-filter-summary">Showing latest telemetry records</div>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6 col-md-2">
+                                    <label for="history-filter-start" class="form-label small text-muted mb-1">Start Date</label>
+                                    <input type="date" id="history-filter-start" class="form-control form-control-sm" onchange="applySensorFilters()">
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="history-filter-end" class="form-label small text-muted mb-1">End Date</label>
+                                    <input type="date" id="history-filter-end" class="form-control form-control-sm" onchange="applySensorFilters()">
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="history-filter-box" class="form-label small text-muted mb-1">Box</label>
+                                    <select id="history-filter-box" class="form-select form-select-sm" onchange="applySensorFilters()">
+                                        <option value="all">All Boxes</option>
+                                        <option value="box_a">Box A</option>
+                                        <option value="box_b">Box B</option>
+                                        <option value="box_c">Box C</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="history-filter-status" class="form-label small text-muted mb-1">Status Filter</label>
+                                    <select id="history-filter-status" class="form-select form-select-sm" onchange="applySensorClientSortAndFilter()">
+                                        <option value="all">All Statuses</option>
+                                        <option value="optimal">Optimal Only</option>
+                                        <option value="warm">Warm (High Temp)</option>
+                                        <option value="cool">Cool (Low Temp)</option>
+                                        <option value="dry">Low Humidity</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label for="history-sort-select" class="form-label small text-muted mb-1">Sort By</label>
+                                    <select id="history-sort-select" class="form-select form-select-sm" onchange="applySensorClientSortAndFilter()">
+                                        <option value="time_desc" selected>Newest First</option>
+                                        <option value="time_asc">Oldest First</option>
+                                        <option value="temp_desc">Temp: High &rarr; Low</option>
+                                        <option value="temp_asc">Temp: Low &rarr; High</option>
+                                        <option value="hum_desc">Humidity: High &rarr; Low</option>
+                                        <option value="hum_asc">Humidity: Low &rarr; High</option>
+                                    </select>
+                                </div>
+                                <div class="col-6 col-md-2 d-flex gap-1">
+                                    <select id="history-interval-select" class="form-select form-select-sm" title="Averaging interval">
+                                        <option value="raw" selected>Live (5s)</option>
+                                        <option value="5m">5m Avg</option>
+                                        <option value="30m">30m Avg</option>
+                                        <option value="1h">1h Avg</option>
+                                        <option value="1d">1d Avg</option>
+                                        <option value="1w">1w Avg</option>
+                                        <option value="1mo">1mo Avg</option>
+                                    </select>
+                                    <select id="history-limit-select" class="form-select form-select-sm" style="max-width:68px;" title="Row count">
+                                        <option value="15">15</option>
+                                        <option value="25" selected>25</option>
+                                        <option value="50">50</option>
+                                        <option value="100">100</option>
+                                    </select>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetSensorFilters()" title="Reset filters"><i class="fas fa-rotate-left"></i></button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="table-responsive">
                         <table class="table mb-0 align-middle">
                             <thead class="sticky-top" style="background: rgba(18, 20, 28, 0.96);">
                                 <tr>
-                                    <th scope="col">Time / Period</th>
-                                    <th scope="col">Temperature (°C)</th>
-                                    <th scope="col">Humidity (%)</th>
+                                    <th scope="col" style="cursor:pointer;" onclick="toggleSensorSort('time')" title="Click to sort by Time">Time / Period <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th scope="col">Reading Source</th>
+                                    <th scope="col" style="cursor:pointer;" onclick="toggleSensorSort('temp')" title="Click to sort by Temperature">Temperature (°C) <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th scope="col" style="cursor:pointer;" onclick="toggleSensorSort('hum')" title="Click to sort by Humidity">Humidity (%) <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th scope="col">Status</th>
                                 </tr>
                             </thead>
                             <tbody id="history-body">
                                 <tr>
-                                    <td colspan="4" class="text-center text-muted py-3">Waiting for sensor data...</td>
+                                    <td colspan="5" class="text-center text-muted py-3">Waiting for sensor data...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -973,10 +1117,16 @@
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold"><i class="fas fa-folder-plus me-2"></i>Active Incubator Batches (Bags Register)</span>
-                    <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="collapse" data-bs-target="#addBatchCollapse"><i class="fas fa-plus me-1"></i> Register New Batch</button>
+                    <button type="button" id="btn-toggle-register-batch" class="btn btn-sm btn-success px-3" data-bs-toggle="collapse" data-bs-target="#addBatchCollapse" aria-expanded="false" aria-controls="addBatchCollapse"><i class="fas fa-plus me-1"></i> Register New Batch</button>
                 </div>
                 <div class="collapse" id="addBatchCollapse">
-                    <div class="card-body border-bottom border-secondary">
+                    <div class="card-body border-bottom border-secondary" style="background: rgba(16, 185, 129, 0.05);">
+                        <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary border-opacity-25">
+                            <span class="small fw-semibold text-success"><i class="fas fa-seedling me-1"></i>Register New Spawn Batch</span>
+                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('addBatchCollapse')" title="Close Register New Batch section">
+                                <i class="fas fa-times me-1"></i>Close
+                            </button>
+                        </div>
                         <form id="newBatchForm" class="row g-3">
                             <div class="col-md-3">
                                 <label class="form-label small">Batch ID/Name</label>
@@ -999,10 +1149,40 @@
                                 <label class="form-label small">Bags Count (Max 5)</label>
                                 <input type="number" id="batch-bags" class="form-control form-control-sm" min="1" max="5" value="5" required>
                             </div>
-                            <div class="col-md-2 d-flex align-items-end">
-                                <button type="submit" class="btn btn-sm btn-success w-100">Register</button>
+                            <div class="col-md-2 d-flex align-items-end gap-1">
+                                <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i>Register</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('addBatchCollapse')" title="Cancel &amp; Close">Cancel</button>
                             </div>
                         </form>
+                    </div>
+                </div>
+                <!-- Batches Filter & Sort Toolbar -->
+                <div class="card-body py-2 border-bottom border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.35);">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-sm-5 col-md-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-transparent border-secondary text-muted"><i class="fas fa-search"></i></span>
+                                <input type="text" id="batch-filter-search" class="form-control border-secondary" placeholder="Search batch name..." oninput="renderBatchesTable()">
+                            </div>
+                        </div>
+                        <div class="col-6 col-sm-3 col-md-3">
+                            <select id="batch-filter-species" class="form-select form-select-sm" onchange="renderBatchesTable()">
+                                <option value="all">All Mushroom Types</option>
+                                <option value="oyster_white">White Oyster Mushroom</option>
+                                <option value="oyster_brown">Brown Oyster Mushroom</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-4 col-md-3">
+                            <select id="batch-sort-select" class="form-select form-select-sm" onchange="renderBatchesTable()">
+                                <option value="date_desc" selected>Sort: Newest Started</option>
+                                <option value="date_asc">Sort: Oldest Started</option>
+                                <option value="name_asc">Sort: Name (A &rarr; Z)</option>
+                                <option value="bags_desc">Sort: Most Bags</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-2 text-end">
+                            <button type="button" class="btn btn-sm btn-outline-secondary w-100" onclick="resetBatchFilters()"><i class="fas fa-rotate-left me-1"></i>Reset</button>
+                        </div>
                     </div>
                 </div>
                 <div class="card-body p-0">
@@ -1028,17 +1208,27 @@
             </div>
         </div>
 
-        <!-- ── Harvest & Yield Tracking Section ── -->
+        <!-- ── Harvest & Yield Tracking Section (with Contextual Export + Filtering & Sorting) ── -->
         <div class="col-12 mb-4">
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest &amp; Yield Tracking Log</span>
-                    <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="modal" data-bs-target="#logHarvestModal">
-                        <i class="fas fa-plus me-1"></i> Log Harvest
-                    </button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <?php if ($isUserAdmin): ?>
+                        <!-- Contextual Export Placed Directly on the Harvest Log (Admin Only) -->
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Export Harvest Yield Log">
+                            <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-danger" title="Export filtered harvest log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-success" title="Export filtered harvest log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-primary" title="Export filtered harvest log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                        </div>
+                        <?php endif; ?>
+                        <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="modal" data-bs-target="#logHarvestModal">
+                            <i class="fas fa-plus me-1"></i> Log Harvest
+                        </button>
+                    </div>
                 </div>
                 <div class="card-body border-bottom border-secondary">
-                    <div class="row g-3 text-center">
+                    <div class="row g-3 text-center mb-3">
                         <div class="col-md-4">
                             <div class="p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid var(--color-border);">
                                 <div class="small text-muted mb-1"><i class="fas fa-scale-balanced me-1 text-success"></i>Total Yield Harvested</div>
@@ -1058,18 +1248,63 @@
                             </div>
                         </div>
                     </div>
+                    <!-- Harvest Log Filter & Sort Bar -->
+                    <div class="p-2 rounded border border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.45);">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-sm-6 col-md-2">
+                                <label for="harvest-filter-search" class="form-label small text-muted mb-1">Search Batch</label>
+                                <input type="text" id="harvest-filter-search" class="form-control form-control-sm" placeholder="Batch name..." oninput="applyHarvestSortAndFilter()">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="harvest-filter-species" class="form-label small text-muted mb-1">Species</label>
+                                <select id="harvest-filter-species" class="form-select form-select-sm" onchange="applyHarvestSortAndFilter()">
+                                    <option value="all">All Species</option>
+                                    <option value="oyster_white">White Oyster</option>
+                                    <option value="oyster_brown">Brown Oyster</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="harvest-filter-flush" class="form-label small text-muted mb-1">Flush #</label>
+                                <select id="harvest-filter-flush" class="form-select form-select-sm" onchange="applyHarvestSortAndFilter()">
+                                    <option value="all">All Flushes</option>
+                                    <option value="1">Flush #1</option>
+                                    <option value="2">Flush #2</option>
+                                    <option value="3+">Flush #3+</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="harvest-filter-start" class="form-label small text-muted mb-1">From Date</label>
+                                <input type="date" id="harvest-filter-start" class="form-control form-control-sm" onchange="applyHarvestSortAndFilter()">
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="harvest-filter-end" class="form-label small text-muted mb-1">To Date</label>
+                                <input type="date" id="harvest-filter-end" class="form-control form-control-sm" onchange="applyHarvestSortAndFilter()">
+                            </div>
+                            <div class="col-12 col-md-2 d-flex gap-1">
+                                <select id="harvest-sort-select" class="form-select form-select-sm flex-grow-1" onchange="applyHarvestSortAndFilter()">
+                                    <option value="date_desc" selected>Newest First</option>
+                                    <option value="date_asc">Oldest First</option>
+                                    <option value="weight_desc">Weight: High &rarr; Low</option>
+                                    <option value="weight_asc">Weight: Low &rarr; High</option>
+                                    <option value="be_desc">BE%: High &rarr; Low</option>
+                                    <option value="be_asc">BE%: Low &rarr; High</option>
+                                </select>
+                                <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetHarvestFilters()" title="Reset harvest filters"><i class="fas fa-rotate-left"></i></button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table mb-0 align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Harvest Date</th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('date')">Harvest Date <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th>Batch Name</th>
                                     <th>Mushroom Species</th>
                                     <th>Flush #</th>
-                                    <th>Fresh Weight</th>
-                                    <th>BE %</th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('weight')">Fresh Weight <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('be')">BE % <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th>Grow Climate &amp; ML Target</th>
                                     <th>Action</th>
                                 </tr>
@@ -1085,7 +1320,8 @@
 
     </div><!-- /#incubator-section -->
 
-    <!-- Export & Analytics Section -->
+    <?php if ($isUserAdmin): ?>
+    <!-- Export & Analytics Section (Administrator Only) -->
     <div class="row mt-4 d-none" id="exports-section">
         <div class="col-12 mb-4">
             <div class="card glass-card">
@@ -1109,7 +1345,7 @@
                                             <label class="form-label small">End Date</label>
                                             <input type="date" name="end_date" class="form-control form-control-sm">
                                         </div>
-                                        <div class="col-12">
+                                        <div class="col-6">
                                             <label class="form-label small">Filter Box</label>
                                             <select name="box_id" class="form-select form-select-sm">
                                                 <option value="all">All Incubator Boxes</option>
@@ -1118,16 +1354,24 @@
                                                 <option value="box_c">Box C</option>
                                             </select>
                                         </div>
+                                        <div class="col-6">
+                                            <label class="form-label small">Reading Source</label>
+                                            <select name="source" class="form-select form-select-sm">
+                                                <option value="all">All (Auto + Manual)</option>
+                                                <option value="auto">Automatic (IoT) Only</option>
+                                                <option value="manual">Manual Readings Only</option>
+                                            </select>
+                                        </div>
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/sensor-data/pdf" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'pdf')" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/sensor-data/excel" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'excel')" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/sensor-data" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'csv')" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
                                         </div>
                                     </div>
                                 </form>
@@ -1150,13 +1394,13 @@
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/harvest-logs/pdf" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'pdf')" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/harvest-logs/excel" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'excel')" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="submit" formaction="<?php echo e($base); ?>/api/export/harvest-logs" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'csv')" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
                                         </div>
                                     </div>
                                 </form>
@@ -1169,22 +1413,74 @@
 
         <div class="col-12 mb-4">
             <div class="card glass-card">
-                <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold"><i class="fas fa-chart-line me-2 text-warning"></i>Yield vs. Environmental Correlation Analysis</span>
-                    <button class="btn btn-sm btn-outline-secondary" onclick="loadCorrelationAnalytics()"><i class="fas fa-sync me-1"></i> Refresh</button>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <!-- Contextual Export right next to Correlation Analytics -->
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Export Yield Analytics">
+                            <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-outline-danger" title="Export Yield Report as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-outline-success" title="Export Yield Report as Excel"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-outline-primary" title="Export Yield Report as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                        </div>
+                        <button class="btn btn-sm btn-outline-secondary" onclick="loadCorrelationAnalytics()"><i class="fas fa-sync me-1"></i> Refresh</button>
+                    </div>
                 </div>
                 <div class="card-body">
-                    <p class="small text-muted">Correlates mushroom harvest weight (g) against average ambient temperature and humidity during the 7 days prior to harvest.</p>
+                    <p class="small text-muted mb-2">Correlates mushroom harvest weight (g) against average ambient temperature and humidity during the 7 days prior to harvest.</p>
+                    <!-- Analytics Filter & Sort Bar -->
+                    <div class="p-2 rounded border border-secondary border-opacity-25 mb-3" style="background: rgba(15, 23, 42, 0.45);">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-sm-6 col-md-3">
+                                <label for="corr-filter-search" class="form-label small text-muted mb-1">Search Batch</label>
+                                <input type="text" id="corr-filter-search" class="form-control form-control-sm" placeholder="Filter by batch name..." oninput="applyCorrelationSortAndFilter()">
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label for="corr-filter-rating" class="form-label small text-muted mb-1">Environment Rating</label>
+                                <select id="corr-filter-rating" class="form-select form-select-sm" onchange="applyCorrelationSortAndFilter()">
+                                    <option value="all">All Ratings</option>
+                                    <option value="optimal">Optimal Conditions</option>
+                                    <option value="suboptimal">Sub-Optimal Environment</option>
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label for="corr-filter-flush" class="form-label small text-muted mb-1">Flush #</label>
+                                <select id="corr-filter-flush" class="form-select form-select-sm" onchange="applyCorrelationSortAndFilter()">
+                                    <option value="all">All Flushes</option>
+                                    <option value="1">Flush 1</option>
+                                    <option value="2">Flush 2</option>
+                                    <option value="3+">Flush 3+</option>
+                                </select>
+                            </div>
+                            <div class="col-12 col-md-4 d-flex gap-1">
+                                <div class="flex-grow-1">
+                                    <label for="corr-sort-select" class="form-label small text-muted mb-1">Sort Analytics By</label>
+                                    <select id="corr-sort-select" class="form-select form-select-sm" onchange="applyCorrelationSortAndFilter()">
+                                        <option value="date_desc" selected>Harvest Date: Newest First</option>
+                                        <option value="date_asc">Harvest Date: Oldest First</option>
+                                        <option value="weight_desc">Harvest Weight: High &rarr; Low</option>
+                                        <option value="weight_asc">Harvest Weight: Low &rarr; High</option>
+                                        <option value="temp_desc">7d Avg Temp: High &rarr; Low</option>
+                                        <option value="temp_asc">7d Avg Temp: Low &rarr; High</option>
+                                        <option value="hum_desc">7d Avg Humidity: High &rarr; Low</option>
+                                        <option value="hum_asc">7d Avg Humidity: Low &rarr; High</option>
+                                    </select>
+                                </div>
+                                <div class="d-flex align-items-end">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetCorrelationFilters()" title="Reset analytics filters"><i class="fas fa-rotate-left"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
                             <thead class="table-light">
                                 <tr>
                                     <th>Harvest Batch</th>
-                                    <th>Harvest Date</th>
+                                    <th style="cursor:pointer;" onclick="toggleCorrelationSort('date')">Harvest Date <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th>Flush #</th>
-                                    <th>Harvest Weight</th>
-                                    <th>7-Day Avg Temp</th>
-                                    <th>7-Day Avg Humidity</th>
+                                    <th style="cursor:pointer;" onclick="toggleCorrelationSort('weight')">Harvest Weight <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th style="cursor:pointer;" onclick="toggleCorrelationSort('temp')">7-Day Avg Temp <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th style="cursor:pointer;" onclick="toggleCorrelationSort('hum')">7-Day Avg Humidity <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th>Yield Rating</th>
                                 </tr>
                             </thead>
@@ -1197,6 +1493,7 @@
             </div>
         </div>
     </div>
+    <?php endif; ?>
 
     <!-- Hardware Health Diagnostics Section -->
     <div class="row mt-4 d-none" id="diagnostics-section">
@@ -1234,6 +1531,36 @@
                                 <div class="small text-muted mb-1"><i class="fas fa-satellite-dish me-1 text-indigo"></i>24h Telemetry Packets</div>
                                 <div class="h3 mb-1 fw-bold" style="color:#818cf8;" id="diag-packet-count">--</div>
                                 <span class="small text-muted" id="diag-device-connection">Connected</span>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ESP32 Relay & Pinout Reference Bar -->
+                    <div class="row g-3 mt-2">
+                        <div class="col-md-4">
+                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(16, 185, 129, 0.06);">
+                                <div>
+                                    <div class="small fw-semibold text-white"><i class="fas fa-spray-can me-1 text-success"></i>Relay IN1 · Misting Maker</div>
+                                    <div class="small text-muted">ESP32 <code>GPIO 5</code> &rarr; <code>IN1</code> (<code>NO1</code>)</div>
+                                </div>
+                                <span class="badge bg-success">GPIO 5</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(56, 189, 248, 0.06);">
+                                <div>
+                                    <div class="small fw-semibold text-white"><i class="fas fa-fan me-1 text-info"></i>Relay IN2 · Separate Chamber Fan</div>
+                                    <div class="small text-muted">ESP32 <code>GPIO 23</code> &rarr; <code>IN2</code> (<code>NO2</code>)</div>
+                                </div>
+                                <span class="badge bg-info text-dark" id="diag-in2-badge">GPIO 23</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(14, 165, 233, 0.08);">
+                                <div>
+                                    <div class="small fw-semibold text-white"><i class="fas fa-snowflake me-1 text-info"></i>Relay IN3 · TEC1-12706 Peltier + Fan</div>
+                                    <div class="small text-muted">ESP32 <code>GPIO 18</code> &rarr; <code>IN3</code> (<code>NO3</code>)</div>
+                                </div>
+                                <span class="badge bg-primary" id="diag-in3-badge">GPIO 18</span>
                             </div>
                         </div>
                     </div>
@@ -1767,7 +2094,340 @@
 
 <script src="<?php echo e($base); ?>/vendor/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
 <script src="<?php echo e($base); ?>/vendor/chart.js/4.4.1/chart.umd.min.js"></script>
-<script>window.KABUTECH_BASE_URL = <?php echo json_encode($base); ?>;</script>
-<script src="<?php echo e($base); ?>/js/dashboard.js"></script>
+<script>
+window.KABUTECH_BASE_URL = <?php echo json_encode($base); ?>;
+window.KABUTECH_IS_ADMIN = <?php echo json_encode((bool) $isUserAdmin); ?>;
+window.openExportReport = function(reportType, format) {
+    if (!window.KABUTECH_IS_ADMIN) {
+        if (typeof window.showNotification === 'function') window.showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
+        return;
+    }
+    var isSensor = reportType === 'sensor';
+    var form = document.getElementById(isSensor ? 'exportSensorDataForm' : 'exportHarvestLogsForm');
+    var baseUrl = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL : '';
+    var baseEndpoint = baseUrl + '/api/export/' + (isSensor ? 'sensor-data' : 'harvest-logs');
+    var suffix = format === 'pdf' ? '/pdf' : (format === 'excel' ? '/excel' : '');
+    var params = new URLSearchParams();
+    if (form) {
+        var fd = new FormData(form);
+        fd.forEach(function(v, k) {
+            if (v !== null && String(v).trim() !== '') {
+                params.set(k, String(v).trim());
+            }
+        });
+    }
+    var qs = params.toString();
+    var url = baseEndpoint + suffix + (qs ? '?' + qs : '');
+    if (format === 'pdf') {
+        var win = window.open(url, '_blank');
+        if (!win) {
+            window.location.href = url;
+        }
+    } else {
+        window.location.href = url;
+    }
+};
+window.closeCollapsePanel = function(collapseId) {
+    var el = document.getElementById(collapseId);
+    if (!el) return;
+    if (typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
+        bootstrap.Collapse.getOrCreateInstance(el, { toggle: false }).hide();
+    } else {
+        el.classList.remove('show');
+    }
+};
+window.openContextualExport = function(reportType, format) {
+    if (!window.KABUTECH_IS_ADMIN) {
+        if (typeof window.showNotification === 'function') window.showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
+        return;
+    }
+    var isSensor = reportType === 'sensor';
+    var baseUrl = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL.replace(/\/$/, '') : '';
+    var baseEndpoint = baseUrl + '/api/export/' + (isSensor ? 'sensor-data' : 'harvest-logs');
+    var suffix = format === 'pdf' ? '/pdf' : (format === 'excel' ? '/excel' : '');
+    var params = new URLSearchParams();
+    if (isSensor) {
+        var start = (document.getElementById('history-filter-start') || {}).value || '';
+        var end   = (document.getElementById('history-filter-end') || {}).value || '';
+        var box   = (document.getElementById('history-filter-box') || {}).value || 'all';
+        var activeTab = document.querySelector('.history-source-tab.active, .dash-source-tab.active');
+        var src   = activeTab ? (activeTab.getAttribute('data-source') || 'all') : 'all';
+        if (start) params.set('start_date', start);
+        if (end) params.set('end_date', end);
+        if (box && box !== 'all') params.set('box_id', box);
+        if (src && src !== 'all') params.set('source', src);
+    } else {
+        var hStart = (document.getElementById('harvest-filter-start') || {}).value || '';
+        var hEnd   = (document.getElementById('harvest-filter-end') || {}).value || '';
+        var hSpec  = (document.getElementById('harvest-filter-species') || {}).value || 'all';
+        var hFlush = (document.getElementById('harvest-filter-flush') || {}).value || (document.getElementById('corr-filter-flush') || {}).value || 'all';
+        var hSearch = ((document.getElementById('harvest-filter-search') || {}).value || (document.getElementById('corr-filter-search') || {}).value || '').trim();
+        if (hStart) params.set('start_date', hStart);
+        if (hEnd) params.set('end_date', hEnd);
+        if (hSpec && hSpec !== 'all') params.set('mushroom_type', hSpec);
+        if (hFlush && hFlush !== 'all') params.set('flush_number', hFlush);
+        if (hSearch) params.set('search', hSearch);
+    }
+    var qs = params.toString();
+    var url = baseEndpoint + suffix + (qs ? '?' + qs : '');
+    if (format === 'pdf') {
+        var win = window.open(url, '_blank');
+        if (!win) {
+            window.location.href = url;
+        }
+    } else {
+        window.location.href = url;
+    }
+};
+</script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=37"></script>
+<script>
+(function() {
+    // Purge any old Service Worker static caches (< v37) so updated JS is never blocked by ignoreSearch
+    if ('caches' in window) {
+        caches.keys().then(function(names) {
+            names.forEach(function(name) {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v37') {
+                    caches.delete(name);
+                }
+            });
+        });
+    }
+
+    // Inline 0ms Instant Optimistic UI controller for Peltier Cooler (IN3 / GPIO 18)
+    var inlineCoolerMode = 'auto';
+    var inlineCoolerStatus = false;
+    var inlineCoolerAbort = null;
+    var LOCK_MS = 5000;
+
+    function getApiBase() {
+        var b = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL.replace(/\/$/, '') : '';
+        return b + '/api';
+    }
+
+    function getCsrf() {
+        var m = document.querySelector('meta[name="csrf-token"]');
+        return m ? m.content : '';
+    }
+
+    function notify(msg, type) {
+        if (typeof window.showNotification === 'function') {
+            window.showNotification(msg, type);
+        }
+    }
+
+    function syncCoolerModeButtons() {
+        var autoBtn = document.getElementById('cooler-mode-auto-btn');
+        var manualBtn = document.getElementById('cooler-mode-manual-btn');
+        if (!autoBtn || !manualBtn) return;
+        if (inlineCoolerMode === 'auto') {
+            autoBtn.classList.add('active');
+            manualBtn.classList.remove('active');
+            autoBtn.setAttribute('aria-pressed', 'true');
+            manualBtn.setAttribute('aria-pressed', 'false');
+        } else {
+            manualBtn.classList.add('active');
+            autoBtn.classList.remove('active');
+            manualBtn.setAttribute('aria-pressed', 'true');
+            autoBtn.setAttribute('aria-pressed', 'false');
+        }
+    }
+
+    function syncCoolerModeText() {
+        var el = document.getElementById('cooler-auto-status');
+        if (!el) return;
+        el.textContent = (inlineCoolerMode === 'manual')
+            ? 'Manual mode — use Turn ON/OFF above'
+            : 'Auto cooling — ON above target temp, OFF once cooled';
+    }
+
+    function syncCoolerDisplay(status) {
+        inlineCoolerStatus = Boolean(status);
+        var statusElement = document.getElementById('cooler-status');
+        var badgeElement = document.getElementById('cooler-badge');
+        var buttonElement = document.getElementById('cooler-btn');
+
+        if (inlineCoolerMode === 'auto') {
+            if (inlineCoolerStatus) {
+                if (statusElement) statusElement.textContent = 'ON';
+                if (badgeElement) {
+                    badgeElement.textContent = 'Auto Cooling';
+                    badgeElement.className = 'status-badge status-on pulse';
+                }
+                if (buttonElement) {
+                    buttonElement.innerHTML = '<i class="fas fa-snowflake fa-spin me-2"></i>Auto Cooling';
+                    buttonElement.className = 'control-btn auto-spraying pulse';
+                    buttonElement.title = 'Peltier Cooler (IN3 / GPIO 18) is currently cooling under Auto mode';
+                }
+            } else {
+                if (statusElement) statusElement.textContent = 'AUTO';
+                if (badgeElement) {
+                    badgeElement.textContent = 'Auto Ready';
+                    badgeElement.className = 'status-badge status-auto';
+                }
+                if (buttonElement) {
+                    buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
+                    buttonElement.className = 'control-btn auto-standby';
+                    buttonElement.title = 'ESP32 turns ON Peltier Cooler (IN3 / GPIO 18) above target temp and OFF once cooled.';
+                }
+            }
+        } else {
+            if (inlineCoolerStatus) {
+                if (statusElement) statusElement.textContent = 'ON';
+                if (badgeElement) {
+                    badgeElement.textContent = 'Manual Active';
+                    badgeElement.className = 'status-badge status-on';
+                }
+                if (buttonElement) {
+                    buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
+                    buttonElement.className = 'control-btn off';
+                    buttonElement.title = 'Click to turn Peltier Cooler (IN3) OFF';
+                }
+            } else {
+                if (statusElement) statusElement.textContent = 'OFF';
+                if (badgeElement) {
+                    badgeElement.textContent = 'Manual Inactive';
+                    badgeElement.className = 'status-badge status-off';
+                }
+                if (buttonElement) {
+                    buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
+                    buttonElement.className = 'control-btn';
+                    buttonElement.title = 'Click to turn Peltier Cooler (IN3) ON';
+                }
+            }
+        }
+
+        syncCoolerModeButtons();
+        syncCoolerModeText();
+    }
+
+    window.updateCoolerDisplay = syncCoolerDisplay;
+    window.updateCoolerModeButtons = syncCoolerModeButtons;
+    window.updateCoolerModeText = syncCoolerModeText;
+
+    window.setCoolerMode = async function(mode) {
+        if (mode !== 'auto' && mode !== 'manual') return;
+        if (mode === inlineCoolerMode) return;
+        var prevMode = inlineCoolerMode;
+        var prevStatus = inlineCoolerStatus;
+
+        // Instant 0ms UI update before fetch:
+        // Switching to Manual mode keeps/turns Peltier Cooler ON so it never auto-turns off
+        window._lastCoolerClickAt = Date.now();
+        inlineCoolerMode = mode;
+        inlineCoolerStatus = (mode === 'manual') ? true : false;
+        if (typeof coolerMode !== 'undefined') coolerMode = mode;
+        if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = inlineCoolerStatus;
+        syncCoolerDisplay(inlineCoolerStatus);
+
+        if (inlineCoolerAbort) inlineCoolerAbort.abort();
+        inlineCoolerAbort = new AbortController();
+
+        try {
+            var res = await fetch(getApiBase() + '/cooler/control', {
+                method: 'POST',
+                signal: inlineCoolerAbort.signal,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': getCsrf(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({
+                    mode: mode,
+                    status: inlineCoolerStatus
+                })
+            });
+            var result = await res.json();
+            if (res.ok && result.success) {
+                notify(result.message || ('Peltier Cooler mode switched to ' + mode.toUpperCase()), 'success');
+            } else {
+                throw new Error(result.message || 'Failed to switch cooler mode');
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            console.error('Error changing cooler mode:', err);
+            inlineCoolerMode = prevMode;
+            inlineCoolerStatus = prevStatus;
+            if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
+            if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
+            syncCoolerDisplay(prevStatus);
+            notify('Failed to change Peltier Cooler mode. Please try again.', 'error');
+        }
+    };
+
+    window.toggleCooler = async function() {
+        var prevMode = inlineCoolerMode;
+        var prevStatus = inlineCoolerStatus;
+        var targetMode = 'manual';
+        var newStatus = (inlineCoolerMode === 'auto') ? true : !inlineCoolerStatus;
+
+        // Instant 0ms UI update before fetch
+        window._lastCoolerClickAt = Date.now();
+        inlineCoolerMode = targetMode;
+        inlineCoolerStatus = newStatus;
+        if (typeof coolerMode !== 'undefined') coolerMode = targetMode;
+        if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = newStatus;
+        syncCoolerDisplay(newStatus);
+
+        if (inlineCoolerAbort) inlineCoolerAbort.abort();
+        inlineCoolerAbort = new AbortController();
+
+        try {
+            var res = await fetch(getApiBase() + '/cooler/control', {
+                method: 'POST',
+                signal: inlineCoolerAbort.signal,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': getCsrf(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: JSON.stringify({ status: newStatus, mode: targetMode })
+            });
+            var result = await res.json();
+            if (res.ok && result.success) {
+                notify(newStatus ? 'Peltier Cooler (IN3) turned ON (Manual mode)' : 'Peltier Cooler (IN3) turned OFF', 'success');
+            } else {
+                throw new Error(result.message || 'Failed to control Peltier Cooler');
+            }
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            console.error('Error toggling cooler:', err);
+            inlineCoolerMode = prevMode;
+            inlineCoolerStatus = prevStatus;
+            if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
+            if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
+            syncCoolerDisplay(prevStatus);
+            notify('Failed to control Peltier Cooler. Please try again.', 'error');
+        }
+    };
+
+    // Initial & periodic sync for Peltier Cooler card (respecting 5s click lock)
+    async function pollCoolerState() {
+        var reqStartedAt = Date.now();
+        if (reqStartedAt <= (window._lastCoolerClickAt || 0) + LOCK_MS) return;
+        try {
+            var res = await fetch(getApiBase() + '/cooler/status');
+            if (!res.ok) return;
+            var data = await res.json();
+            if (Date.now() <= (window._lastCoolerClickAt || 0) + LOCK_MS) return;
+            if (data.desired_mode) {
+                inlineCoolerMode = data.desired_mode;
+                if (typeof coolerMode !== 'undefined') coolerMode = data.desired_mode;
+            }
+            if (inlineCoolerMode === 'manual' && data.desired_on !== undefined) {
+                inlineCoolerStatus = Boolean(data.desired_on);
+                if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = inlineCoolerStatus;
+            }
+            syncCoolerDisplay(inlineCoolerStatus);
+        } catch (e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        syncCoolerDisplay(false);
+        pollCoolerState();
+        setInterval(pollCoolerState, 5000);
+    });
+})();
+</script>
 </body>
 </html>

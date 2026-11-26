@@ -85,7 +85,19 @@ class IoTController extends Controller
                 'misting_total_ms'     => 'nullable|integer|min:0',
                 'misting_last_burst_ms'=> 'nullable|integer|min:0|max:600000',
                 'fan_system'           => 'nullable|boolean',
+                'cooler_system'        => 'nullable|boolean',
+                'active_low_v2'        => 'nullable|boolean',
             ]);
+            $isActiveLowV2 = !empty($validated['active_low_v2']);
+            \Illuminate\Support\Facades\Cache::put('iot:esp32_active_low_v2', $isActiveLowV2, 3600);
+
+            $fanSys = array_key_exists('fan_system', $validated)
+                ? ($isActiveLowV2 ? (bool) $validated['fan_system'] : !(bool) $validated['fan_system'])
+                : false;
+            if (array_key_exists('cooler_system', $validated)) {
+                $coolerSys = $isActiveLowV2 ? (bool) $validated['cooler_system'] : !(bool) $validated['cooler_system'];
+                \Illuminate\Support\Facades\Cache::put('iot:cooler_system_active', $coolerSys, 3600);
+            }
             $sensorData = SensorData::create([
                 'box_id'               => $validated['box_id'] ?? null,
                 'temperature'          => $validated['temperature'] ?? null,
@@ -96,7 +108,7 @@ class IoTController extends Controller
                 'misting_reason'       => $validated['misting_reason'] ?? null,
                 'misting_total_ms'     => $validated['misting_total_ms'] ?? null,
                 'misting_last_burst_ms'=> $validated['misting_last_burst_ms'] ?? null,
-                'fan_system'           => $validated['fan_system'] ?? false,
+                'fan_system'           => $fanSys,
                 'recorded_at'          => now(),
             ]);
             try { app(GrowAlertService::class)->evaluateAfterReading($sensorData); } catch (\Throwable $e) { \Log::warning('Grow alert evaluation failed', ['message' => $e->getMessage()]); }
@@ -134,7 +146,8 @@ class IoTController extends Controller
         } elseif (array_key_exists('status', $validated) && $validated['status'] !== null) {
             $desiredOn = (bool) $validated['status'];
         } else {
-            $desiredOn = $row ? (bool) $row->desired_on : false;
+            // When switching to manual mode without explicit status=false, keep or turn ON
+            $desiredOn = $row ? (bool) $row->desired_on : true;
         }
 
         DB::table('misting_control')->updateOrInsert(
@@ -180,8 +193,10 @@ class IoTController extends Controller
                 $targets = ['temp_min' => (float) $p['temp_min'], 'temp_max' => (float) $p['temp_max'], 'hum_min' => (float) $p['hum_min'], 'hum_max' => (float) $p['hum_max']];
             }
         }
-        // Fan status — read from fan_control table
+        // Separate Fan status (IN2 / GPIO 23) — read from fan_control id=1
         $fanRow = DB::table('fan_control')->where('id', 1)->first();
+        // Peltier Cooler status (IN3 / GPIO 18) — read from fan_control id=2
+        $coolerRow = DB::table('fan_control')->where('id', 2)->first();
 
         $desiredMode = $row && $row->desired_mode ? (string) $row->desired_mode : 'auto';
         $desiredOn   = $row ? (bool) $row->desired_on : false;
@@ -196,43 +211,83 @@ class IoTController extends Controller
             }
         }
 
+        $fanDesiredOn      = $fanRow ? (bool) $fanRow->desired_on : false;
+        $fanDesiredMode    = $fanRow && $fanRow->desired_mode ? (string) $fanRow->desired_mode : 'auto';
+        $coolerDesiredOn   = $coolerRow ? (bool) $coolerRow->desired_on : false;
+        $coolerDesiredMode = $coolerRow && $coolerRow->desired_mode ? (string) $coolerRow->desired_mode : 'auto';
+
+        // If ESP32 is still running the pre-active_low_v2 sketch (where HIGH=ON and LOW=OFF),
+        // invert fan_desired_on and cooler_desired_on automatically for ESP32 requests so
+        // Active-LOW relay channels IN2 (GPIO 23) and IN3 (GPIO 18) work immediately even before reflashing!
+        if ($isEsp32 && !\Illuminate\Support\Facades\Cache::get('iot:esp32_active_low_v2', false)) {
+            $latestReading = SensorData::latest('recorded_at')->first(['temperature', 'humidity']);
+            $curTemp = $latestReading && $latestReading->temperature !== null ? (float) $latestReading->temperature : null;
+            $curHum  = $latestReading && $latestReading->humidity !== null ? (float) $latestReading->humidity : null;
+            $tMax    = isset($targets['temp_max']) ? (float) $targets['temp_max'] : 30.0;
+            $hMax    = isset($targets['hum_max']) ? (float) $targets['hum_max'] : 95.0;
+
+            if ($fanDesiredMode === 'manual') {
+                $fanDesiredOn = !$fanDesiredOn;
+            } else {
+                $autoFanWantOn = ($curHum !== null && $curHum > $hMax);
+                $fanDesiredMode = 'manual';
+                $fanDesiredOn   = !$autoFanWantOn;
+            }
+
+            if ($coolerDesiredMode === 'manual') {
+                $coolerDesiredOn = !$coolerDesiredOn;
+            } else {
+                $autoCoolerWantOn = ($curTemp !== null && $curTemp > $tMax);
+                $coolerDesiredMode = 'manual';
+                $coolerDesiredOn   = !$autoCoolerWantOn;
+            }
+        }
+
         return response()->json([
-            'desired_on'      => $desiredOn,
-            'desired_mode'    => $desiredMode,
-            'desired_profile' => $desiredProfile,
-            'updated_at'      => $row && $row->updated_at ? (string) $row->updated_at : null,
-            'mushroom_type'   => $key,
-            'targets'         => $targets,
-            // Fan fields
-            'fan_desired_on'  => $fanRow ? (bool) $fanRow->desired_on : false,
-            'fan_desired_mode'=> $fanRow && $fanRow->desired_mode ? (string) $fanRow->desired_mode : 'auto',
+            'desired_on'          => $desiredOn,
+            'desired_mode'        => $desiredMode,
+            'desired_profile'     => $desiredProfile,
+            'updated_at'          => $row && $row->updated_at ? (string) $row->updated_at : null,
+            'mushroom_type'       => $key,
+            'targets'             => $targets,
+            // Separate Fan fields (IN2 / GPIO 23)
+            'fan_desired_on'      => $fanDesiredOn,
+            'fan_desired_mode'    => $fanDesiredMode,
+            // Peltier Cooler fields (IN3 / GPIO 18)
+            'cooler_desired_on'   => $coolerDesiredOn,
+            'cooler_desired_mode' => $coolerDesiredMode,
         ]);
     }
 
-    /** POST /api/fan/control — set fan state from dashboard */
+    /** POST /api/fan/control — set Separate Fan (IN2 / GPIO 23) state from dashboard */
     public function controlFan(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'status' => 'required|boolean',
+            'status' => 'nullable|boolean',
             'mode'   => 'nullable|string|in:auto,manual',
         ]);
-        $mode      = $validated['mode'] ?? 'manual';
-        $desiredOn = (bool) $validated['status'];
-        // Auto mode always starts with fan off; ESP32 decides based on temp
-        if ($mode === 'auto') $desiredOn = false;
+        $row       = DB::table('fan_control')->where('id', 1)->first();
+        $mode      = $validated['mode'] ?? ($row && $row->desired_mode ? (string) $row->desired_mode : 'manual');
+        if ($mode === 'auto') {
+            $desiredOn = false;
+        } elseif (array_key_exists('status', $validated) && $validated['status'] !== null) {
+            $desiredOn = (bool) $validated['status'];
+        } else {
+            $desiredOn = $row ? (bool) $row->desired_on : true;
+        }
         DB::table('fan_control')->updateOrInsert(
             ['id' => 1],
             ['desired_on' => $desiredOn, 'desired_mode' => $mode, 'updated_at' => now(), 'created_at' => now()]
         );
         return response()->json([
-            'success'    => true,
-            'message'    => 'Fan ' . ($desiredOn ? 'activated' : 'deactivated'),
-            'desired_on' => $desiredOn,
+            'success'      => true,
+            'message'      => 'Separate Fan (IN2 / GPIO 23) ' . ($mode === 'auto' ? 'switched to Automatic FAE mode' : ($desiredOn ? 'turned ON (Manual — stays ON until turned OFF)' : 'turned OFF (Manual)')),
+            'desired_on'   => $desiredOn,
             'desired_mode' => $mode,
         ]);
     }
 
-    /** GET /api/fan/status — ESP32 polls this to know what to do */
+    /** GET /api/fan/status — Separate Fan (IN2 / GPIO 23) status */
     public function getFanStatus(): JsonResponse
     {
         $row = DB::table('fan_control')->where('id', 1)->first();
@@ -243,21 +298,79 @@ class IoTController extends Controller
         ]);
     }
 
+    /** POST /api/cooler/control — set Peltier Cooler (IN3 / GPIO 18) state from dashboard */
+    public function controlCooler(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'status' => 'nullable|boolean',
+            'mode'   => 'nullable|string|in:auto,manual',
+        ]);
+        $row       = DB::table('fan_control')->where('id', 2)->first();
+        $mode      = $validated['mode'] ?? ($row && $row->desired_mode ? (string) $row->desired_mode : 'manual');
+        if ($mode === 'auto') {
+            $desiredOn = false;
+        } elseif (array_key_exists('status', $validated) && $validated['status'] !== null) {
+            $desiredOn = (bool) $validated['status'];
+        } else {
+            $desiredOn = $row ? (bool) $row->desired_on : true;
+        }
+        DB::table('fan_control')->updateOrInsert(
+            ['id' => 2],
+            ['desired_on' => $desiredOn, 'desired_mode' => $mode, 'updated_at' => now(), 'created_at' => now()]
+        );
+        \Illuminate\Support\Facades\Cache::put('iot:cooler_system_active', $desiredOn, 3600);
+        return response()->json([
+            'success'      => true,
+            'message'      => 'Peltier Cooler (IN3 / GPIO 18) ' . ($mode === 'auto' ? 'switched to Automatic thermostatic mode' : ($desiredOn ? 'turned ON (Manual — stays ON until turned OFF)' : 'turned OFF (Manual)')),
+            'desired_on'   => $desiredOn,
+            'desired_mode' => $mode,
+        ]);
+    }
+
+    /** GET /api/cooler/status — Peltier Cooler (IN3 / GPIO 18) status */
+    public function getCoolerStatus(): JsonResponse
+    {
+        $row = DB::table('fan_control')->where('id', 2)->first();
+        return response()->json([
+            'desired_on'   => $row ? (bool) $row->desired_on : false,
+            'desired_mode' => $row && $row->desired_mode ? (string) $row->desired_mode : 'auto',
+            'updated_at'   => $row && $row->updated_at ? (string) $row->updated_at : null,
+        ]);
+    }
+
     public function getHistory(Request $request): JsonResponse
     {
-        $limit    = min(max((int) $request->get('limit', 15), 1), 100);
-        $boxId    = $request->query('box');
-        $interval = strtolower((string) $request->query('interval', 'raw'));
+        $limit     = min(max((int) $request->get('limit', 15), 1), 250);
+        $boxId     = $request->query('box');
+        $interval  = strtolower((string) $request->query('interval', 'raw'));
+        $source    = strtolower((string) $request->query('source', 'all'));
+        $startDate = $request->query('start_date');
+        $endDate   = $request->query('end_date');
 
         $validIntervals = ['5m', '30m', '1h', '1d', '1w', '1mo'];
 
         $baseQuery = SensorData::query();
-        if ($boxId) {
+        if ($boxId && $boxId !== 'all') {
             if ($boxId === 'box_a') {
                 $baseQuery->where(function ($q) { $q->where('box_id', 'box_a')->orWhereNull('box_id'); });
             } else {
                 $baseQuery->where('box_id', $boxId);
             }
+        }
+
+        if ($source === 'manual') {
+            $baseQuery->where('misting_reason', 'manual_entry');
+        } elseif ($source === 'auto' || $source === 'automatic') {
+            $baseQuery->where(function ($q) {
+                $q->whereNull('misting_reason')->orWhere('misting_reason', '!=', 'manual_entry');
+            });
+        }
+
+        if ($startDate) {
+            $baseQuery->where('recorded_at', '>=', $startDate . ' 00:00:00');
+        }
+        if ($endDate) {
+            $baseQuery->where('recorded_at', '<=', $endDate . ' 23:59:59');
         }
 
         if (in_array($interval, $validIntervals, true) && DB::getDriverName() === 'mysql') {
@@ -280,6 +393,7 @@ class IoTController extends Controller
                     "ROUND(MIN(humidity), 2) as min_humidity, " .
                     "ROUND(MAX(humidity), 2) as max_humidity, " .
                     "COUNT(*) as sample_count, " .
+                    "SUM(CASE WHEN misting_reason = 'manual_entry' THEN 1 ELSE 0 END) as manual_count, " .
                     "MIN(recorded_at) as earliest_at, " .
                     "MAX(recorded_at) as latest_at"
                 )
@@ -289,7 +403,7 @@ class IoTController extends Controller
                 ->limit($limit)
                 ->get();
 
-            $history = $rows->map(function ($row) use ($boxId, $interval) {
+            $history = $rows->map(function ($row) use ($boxId, $interval, $source) {
                 $latestPh = \Illuminate\Support\Carbon::parse($row->latest_at)->timezone('Asia/Manila');
                 $periodLabel = match ($interval) {
                     '5m' => (function () use ($latestPh) {
@@ -320,6 +434,12 @@ class IoTController extends Controller
                     })(),
                 };
 
+                $sampleCount = (int) $row->sample_count;
+                $manualCount = (int) ($row->manual_count ?? 0);
+                $readingType = ($source === 'manual' || ($manualCount > 0 && $manualCount === $sampleCount))
+                    ? 'manual'
+                    : ($manualCount > 0 ? 'mixed' : 'automatic');
+
                 return [
                     'box_id'          => $boxId ?? 'box_a',
                     'temperature'     => $row->temperature !== null ? (float) $row->temperature : null,
@@ -328,7 +448,9 @@ class IoTController extends Controller
                     'max_temperature' => $row->max_temperature !== null ? (float) $row->max_temperature : null,
                     'min_humidity'    => $row->min_humidity !== null ? (float) $row->min_humidity : null,
                     'max_humidity'    => $row->max_humidity !== null ? (float) $row->max_humidity : null,
-                    'sample_count'    => (int) $row->sample_count,
+                    'sample_count'    => $sampleCount,
+                    'manual_count'    => $manualCount,
+                    'reading_type'    => $readingType,
                     'interval'        => $interval,
                     'period_label'    => $periodLabel,
                     'recorded_at'     => \Illuminate\Support\Carbon::parse($row->latest_at)->toIso8601String(),
@@ -356,6 +478,7 @@ class IoTController extends Controller
                 'misting_system'        => $data->misting_system,
                 'misting_source'        => $data->misting_source,
                 'misting_reason'        => $data->misting_reason,
+                'reading_type'          => ($data->misting_reason === 'manual_entry') ? 'manual' : 'automatic',
                 'misting_total_ms'      => $data->misting_total_ms,
                 'misting_last_burst_ms' => $data->misting_last_burst_ms,
                 'sample_count'          => 1,
@@ -377,9 +500,11 @@ class IoTController extends Controller
             'misting_system'       => (bool) $row->misting_system,
             'misting_source'       => $row->misting_source,
             'misting_reason'       => $row->misting_reason,
+            'reading_type'         => ($row->misting_reason === 'manual_entry') ? 'manual' : 'automatic',
             'misting_total_ms'     => $row->misting_total_ms,
             'misting_last_burst_ms'=> $row->misting_last_burst_ms,
             'fan_system'           => (bool) ($row->fan_system ?? false),
+            'cooler_system'        => (bool) \Illuminate\Support\Facades\Cache::get('iot:cooler_system_active', false),
             'recorded_at'          => $row->recorded_at ? $row->recorded_at->toIso8601String() : null,
         ];
     }

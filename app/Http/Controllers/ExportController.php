@@ -21,6 +21,7 @@ class ExportController extends Controller
         $boxId = $request->query('box_id');
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $source = strtolower((string) $request->query('source', 'all'));
 
         $query = SensorData::orderBy('recorded_at', 'desc');
 
@@ -32,6 +33,14 @@ class ExportController extends Controller
             } else {
                 $query->where('box_id', $boxId);
             }
+        }
+
+        if ($source === 'manual') {
+            $query->where('misting_reason', 'manual_entry');
+        } elseif ($source === 'auto' || $source === 'automatic') {
+            $query->where(function ($q) {
+                $q->whereNull('misting_reason')->orWhere('misting_reason', '!=', 'manual_entry');
+            });
         }
 
         if ($startDate) {
@@ -48,6 +57,9 @@ class ExportController extends Controller
     {
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
+        $species = $request->query('mushroom_type');
+        $flush = $request->query('flush_number');
+        $search = trim((string) $request->query('search', ''));
 
         $query = HarvestLog::orderBy('harvested_at', 'desc');
 
@@ -56,6 +68,19 @@ class ExportController extends Controller
         }
         if ($endDate) {
             $query->where('harvested_at', '<=', $endDate . ' 23:59:59');
+        }
+        if ($species && $species !== 'all') {
+            $query->where('mushroom_type', $species);
+        }
+        if ($flush && $flush !== 'all') {
+            if ($flush === '3+') {
+                $query->where('flush_number', '>=', 3);
+            } else {
+                $query->where('flush_number', (int) $flush);
+            }
+        }
+        if ($search !== '') {
+            $query->where('batch_name', 'like', '%' . $search . '%');
         }
 
         return $query;
@@ -67,6 +92,8 @@ class ExportController extends Controller
         if ($includeBox) {
             $box = $request->query('box_id', 'all');
             $parts[] = 'Box: ' . ($box === 'all' ? 'All' : strtoupper(str_replace('_', ' ', $box)));
+            $source = strtolower((string) $request->query('source', 'all'));
+            $parts[] = 'Source: ' . ($source === 'manual' ? 'Manual Entries' : (($source === 'auto' || $source === 'automatic') ? 'Automatic (IoT)' : 'All Readings'));
         }
         $start = $request->query('start_date');
         $end = $request->query('end_date');
@@ -118,6 +145,7 @@ class ExportController extends Controller
             fputcsv($handle, [
                 'ID',
                 'Box ID',
+                'Reading Source',
                 'Temperature (°C)',
                 'Humidity (%)',
                 'Wi-Fi RSSI (dBm)',
@@ -133,6 +161,7 @@ class ExportController extends Controller
                     fputcsv($handle, [
                         $row->id,
                         $row->box_id ?? 'box_a',
+                        $row->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic (IoT)',
                         $row->temperature,
                         $row->humidity,
                         $row->wifi_rssi,
@@ -154,10 +183,11 @@ class ExportController extends Controller
     {
         $records = $this->buildSensorQuery($request)->limit(2000)->get();
 
-        $headers = ['ID', 'Box', 'Temperature (°C)', 'Humidity (%)', 'Misting', 'Fan', 'Mode', 'Wi-Fi RSSI', 'Recorded At (PH)'];
+        $headers = ['ID', 'Box', 'Reading Source', 'Temperature (°C)', 'Humidity (%)', 'Misting', 'Fan', 'Mode', 'Wi-Fi RSSI', 'Recorded At (PH)'];
         $rows = $records->map(fn ($r) => [
             $r->id,
             $r->box_id ?? 'box_a',
+            $r->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic (IoT)',
             $r->temperature !== null ? round((float) $r->temperature, 2) : null,
             $r->humidity !== null ? round((float) $r->humidity, 2) : null,
             $r->misting_system ? 'ON' : 'OFF',
@@ -192,10 +222,11 @@ class ExportController extends Controller
             ['label' => 'Temp Min / Max', 'value' => ($minTemp !== null && $maxTemp !== null) ? number_format((float) $minTemp, 1) . ' / ' . number_format((float) $maxTemp, 1) . ' °C' : '--'],
         ];
 
-        $columns = ['Time (PH)', 'Box', 'Temp (°C)', 'Humidity (%)', 'Misting', 'Fan'];
+        $columns = ['Time (PH)', 'Box', 'Source', 'Temp (°C)', 'Humidity (%)', 'Misting', 'Fan'];
         $rows = $records->map(fn ($r) => [
             $r->recorded_at ? $r->recorded_at->timezone('Asia/Manila')->format('M d, Y g:i A') : '--',
             strtoupper(str_replace('_', ' ', $r->box_id ?? 'box_a')),
+            $r->misting_reason === 'manual_entry' ? 'Manual' : 'Auto (IoT)',
             $r->temperature !== null ? number_format((float) $r->temperature, 1) : '--',
             $r->humidity !== null ? number_format((float) $r->humidity, 1) : '--',
             $r->misting_system ? 'ON' : 'OFF',
@@ -211,7 +242,7 @@ class ExportController extends Controller
             'rows'         => $rows,
         ])->setPaper('a4', 'portrait');
 
-        return $pdf->download('kabutech_sensor_report_' . date('Ymd_His') . '.pdf');
+        return $pdf->stream('kabutech_sensor_report_' . date('Ymd_His') . '.pdf');
     }
 
     /** Export harvest yield logs as CSV */
@@ -335,7 +366,7 @@ class ExportController extends Controller
             'rows'         => $rows,
         ])->setPaper('a4', 'landscape');
 
-        return $pdf->download('kabutech_harvest_report_' . date('Ymd_His') . '.pdf');
+        return $pdf->stream('kabutech_harvest_report_' . date('Ymd_His') . '.pdf');
     }
 
     /** Get yield vs environmental correlation analysis */

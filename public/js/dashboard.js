@@ -6,13 +6,16 @@ let historyInterval;
 let boxesInterval;
 let mistingInterval;
 let growInterval;
-let historyLimit = 15;
+let historyLimit = 25;
 let historyIntervalMode = 'raw';
+let sensorSourceFilter = 'all'; // 'all' | 'auto' | 'manual'
 let csrfToken = '';
 let mistingMode = 'auto';
 let mistingProfile = 'fruiting';
 let fanSystemStatus = false;
 let fanMode = 'auto';
+let coolerSystemStatus = false;
+let coolerMode = 'auto';
 let thChart = null;
 let dashboardThChart = null;
 let tempSparklineChart = null;
@@ -27,6 +30,15 @@ let notifBootstrapped = false;
 let sensorAbort = null;
 let boxesAbort  = null;
 let historyAbort = null;
+let mistingCtrlAbort = null;
+let fanCtrlAbort = null;
+let coolerCtrlAbort = null;
+
+// Optimistic UI lock timestamps so background polling never reverts a button click while in-flight
+window._lastMistingClickAt = 0;
+window._lastFanClickAt = 0;
+window._lastCoolerClickAt = 0;
+const MANUAL_CLICK_LOCK_MS = 5000;
 
 // Initialize dashboard
 document.addEventListener('DOMContentLoaded', function() {
@@ -217,6 +229,13 @@ function showSection(section) {
         if (incubator) incubator.classList.remove('d-none');
         renderIncubatorTab();
     } else if (section === 'exports') {
+        if (!window.KABUTECH_IS_ADMIN) {
+            if (overview) overview.classList.remove('d-none');
+            if (typeof showNotification === 'function') {
+                showNotification('Administrator access is required to view Export & Analytics.', 'warning');
+            }
+            return;
+        }
         if (exportsSec) exportsSec.classList.remove('d-none');
         loadCorrelationAnalytics();
     } else if (section === 'diagnostics') {
@@ -332,27 +351,47 @@ async function fetchSensorData() {
 
 async function fetchMistingStatus() {
     try {
+        const reqStartedAt = Date.now();
         const response = await fetch(`${API_BASE_URL}/misting/status`);
         const data = await response.json();
         if (response.ok) {
-            mistingMode = data.desired_mode || 'auto';
-            mistingProfile = data.desired_profile || 'fruiting';
-            if (mistingMode === 'manual' && data.desired_on !== undefined) {
-                mistingSystemStatus = Boolean(data.desired_on);
+            // Only apply polled Misting state if user hasn't clicked Misting buttons in the last 5s
+            if (reqStartedAt > (window._lastMistingClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+                mistingMode = data.desired_mode || 'auto';
+                mistingProfile = data.desired_profile || 'fruiting';
+                if (mistingMode === 'manual' && data.desired_on !== undefined) {
+                    mistingSystemStatus = Boolean(data.desired_on);
+                }
+                updateMistingDisplay(mistingSystemStatus);
+                updateMistingModeButtons();
+                updateMistingModeText();
             }
-            updateMistingDisplay(mistingSystemStatus);
-            updateMistingModeButtons();
-            updateMistingModeText();
 
-            if (data.fan_desired_mode) {
-                fanMode = data.fan_desired_mode;
+            // Only apply polled Separate Fan state if user hasn't clicked Fan buttons in the last 5s
+            if (reqStartedAt > (window._lastFanClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+                if (data.fan_desired_mode) {
+                    fanMode = data.fan_desired_mode;
+                }
+                if (fanMode === 'manual' && data.fan_desired_on !== undefined) {
+                    fanSystemStatus = Boolean(data.fan_desired_on);
+                }
+                updateFanDisplay(fanSystemStatus);
+                updateFanModeButtons();
+                updateFanModeText();
             }
-            if (fanMode === 'manual' && data.fan_desired_on !== undefined) {
-                fanSystemStatus = Boolean(data.fan_desired_on);
+
+            // Only apply polled Peltier Cooler state if user hasn't clicked Cooler buttons in the last 5s
+            if (reqStartedAt > (window._lastCoolerClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+                if (data.cooler_desired_mode) {
+                    coolerMode = data.cooler_desired_mode;
+                }
+                if (coolerMode === 'manual' && data.cooler_desired_on !== undefined) {
+                    coolerSystemStatus = Boolean(data.cooler_desired_on);
+                }
+                updateCoolerDisplay(coolerSystemStatus);
+                updateCoolerModeButtons();
+                updateCoolerModeText();
             }
-            updateFanDisplay(fanSystemStatus);
-            updateFanModeButtons();
-            updateFanModeText();
         }
     } catch (error) {
         // ignore
@@ -372,21 +411,35 @@ function updateMistingModeText() {
     el.textContent = `Auto (${profileLabel}) — ESP32 maintains targets`;
 }
 
-// Fetch sensor data history
+// Fetch sensor data history (supports Reading Source separation + Date/Box filters)
 async function fetchHistory() {
     if (historyAbort) historyAbort.abort();
     historyAbort = new AbortController();
     try {
-        const fetchLimit = Math.max(historyLimit, dashboardChartLimit);
-        const response = await fetch(`${API_BASE_URL}/sensor-data/history?limit=${fetchLimit}&interval=${encodeURIComponent(historyIntervalMode)}`, { signal: historyAbort.signal });
+        const fetchLimit = Math.max(historyLimit, dashboardChartLimit, 50);
+        const startVal = document.getElementById('history-filter-start')?.value || '';
+        const endVal   = document.getElementById('history-filter-end')?.value || '';
+        const boxVal   = document.getElementById('history-filter-box')?.value || 'all';
+
+        const qs = new URLSearchParams({
+            limit: String(fetchLimit),
+            interval: historyIntervalMode,
+            source: sensorSourceFilter,
+        });
+        if (boxVal && boxVal !== 'all') qs.set('box', boxVal);
+        if (startVal) qs.set('start_date', startVal);
+        if (endVal) qs.set('end_date', endVal);
+
+        const response = await fetch(`${API_BASE_URL}/sensor-data/history?${qs.toString()}`, { signal: historyAbort.signal });
         const data = await response.json();
 
         if (response.ok) {
-            cachedSensorHistory = data;
-            updateHistoryTable(data.slice(0, historyLimit));
-            renderTrendChart(data.slice(0, historyLimit));
-            renderDashboardTrendChart(data);
-            renderStatSparklines(data);
+            cachedSensorHistory = Array.isArray(data) ? data : [];
+            applySensorClientSortAndFilter();
+            renderTrendChart(cachedSensorHistory.slice(0, historyLimit));
+            renderDashboardTrendChart(cachedSensorHistory);
+            renderStatSparklines(cachedSensorHistory);
+            refreshSensorSourceCounts();
         } else {
             console.error('Failed to fetch history data', data);
         }
@@ -394,6 +447,136 @@ async function fetchHistory() {
         if (error.name !== 'AbortError') console.error('Error fetching history data:', error);
     }
 }
+
+let lastManualCountCheckAt = 0;
+let cachedManualTotal = 0;
+async function refreshSensorSourceCounts() {
+    const allBadge = document.getElementById('history-count-all');
+    const autoBadge = document.getElementById('history-count-auto');
+    const manualBadge = document.getElementById('history-count-manual');
+
+    // Periodically fetch manual readings count so users always see if manual readings exist even when viewing live auto stream
+    if (Date.now() - lastManualCountCheckAt > 15000) {
+        lastManualCountCheckAt = Date.now();
+        try {
+            const mRes = await fetch(`${API_BASE_URL}/sensor-data/history?limit=100&interval=raw&source=manual`);
+            if (mRes.ok) {
+                const mData = await mRes.json();
+                if (Array.isArray(mData)) cachedManualTotal = mData.length;
+            }
+        } catch (e) {}
+    }
+
+    if (sensorSourceFilter === 'all') {
+        const manualInWindow = cachedSensorHistory.filter(r => r.reading_type === 'manual' || r.misting_reason === 'manual_entry').length;
+        const autoInWindow = cachedSensorHistory.length - manualInWindow;
+        if (allBadge) allBadge.textContent = cachedSensorHistory.length;
+        if (autoBadge) autoBadge.textContent = autoInWindow;
+        if (manualBadge) manualBadge.textContent = Math.max(manualInWindow, cachedManualTotal);
+    } else if (sensorSourceFilter === 'manual') {
+        if (manualBadge) manualBadge.textContent = cachedSensorHistory.length;
+    } else {
+        if (autoBadge) autoBadge.textContent = cachedSensorHistory.length;
+        if (manualBadge) manualBadge.textContent = cachedManualTotal;
+    }
+}
+
+function setSensorSourceFilter(source) {
+    sensorSourceFilter = source || 'all';
+    document.querySelectorAll('.dash-source-tab, .history-source-tab').forEach(btn => {
+        if (btn.getAttribute('data-source') === sensorSourceFilter) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    const summaryEl = document.getElementById('history-filter-summary');
+    if (summaryEl) {
+        summaryEl.textContent = sensorSourceFilter === 'manual'
+            ? 'Showing Manual Readings only'
+            : (sensorSourceFilter === 'auto' ? 'Showing Automatic (IoT Sensor) Readings only' : 'Showing All Readings (Automatic + Manual)');
+    }
+    fetchHistory();
+}
+window.setSensorSourceFilter = setSensorSourceFilter;
+
+function applySensorFilters() {
+    fetchHistory();
+}
+window.applySensorFilters = applySensorFilters;
+
+function toggleSensorSort(col) {
+    const sel = document.getElementById('history-sort-select');
+    if (!sel) return;
+    const cur = sel.value;
+    if (col === 'time') sel.value = cur === 'time_desc' ? 'time_asc' : 'time_desc';
+    else if (col === 'temp') sel.value = cur === 'temp_desc' ? 'temp_asc' : 'temp_desc';
+    else if (col === 'hum') sel.value = cur === 'hum_desc' ? 'hum_asc' : 'hum_desc';
+    applySensorClientSortAndFilter();
+}
+window.toggleSensorSort = toggleSensorSort;
+
+function resetSensorFilters() {
+    const s = document.getElementById('history-filter-start');
+    const e = document.getElementById('history-filter-end');
+    const b = document.getElementById('history-filter-box');
+    const st = document.getElementById('history-filter-status');
+    const so = document.getElementById('history-sort-select');
+    if (s) s.value = '';
+    if (e) e.value = '';
+    if (b) b.value = 'all';
+    if (st) st.value = 'all';
+    if (so) so.value = 'time_desc';
+    setSensorSourceFilter('all');
+}
+window.resetSensorFilters = resetSensorFilters;
+
+function applySensorClientSortAndFilter() {
+    if (!Array.isArray(cachedSensorHistory)) return;
+    const statusFilter = document.getElementById('history-filter-status')?.value || 'all';
+    const sortBy = document.getElementById('history-sort-select')?.value || 'time_desc';
+
+    const selectedSpecies = document.getElementById('mushroom-type-select')?.value || 'oyster_white';
+    const isBrown = selectedSpecies === 'oyster_brown';
+    const optTempMin = isBrown ? 22.0 : 18.0;
+    const optTempMax = isBrown ? 30.0 : 26.0;
+    const optHumMin  = isBrown ? 85.0 : 80.0;
+    const optHumMax  = 95.0;
+
+    let filtered = cachedSensorHistory.filter(item => {
+        if (statusFilter === 'all') return true;
+        const t = item.temperature !== null && !isNaN(item.temperature) ? parseFloat(item.temperature) : null;
+        const h = item.humidity !== null && !isNaN(item.humidity) ? parseFloat(item.humidity) : null;
+        if (t === null || h === null) return false;
+        if (statusFilter === 'optimal') return (t >= optTempMin && t <= optTempMax && h >= optHumMin && h <= optHumMax);
+        if (statusFilter === 'warm') return t > optTempMax;
+        if (statusFilter === 'cool') return t < optTempMin;
+        if (statusFilter === 'dry') return h < optHumMin;
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        const tA = a.recorded_at ? new Date(a.recorded_at).getTime() : 0;
+        const tB = b.recorded_at ? new Date(b.recorded_at).getTime() : 0;
+        const tempA = a.temperature !== null && !isNaN(a.temperature) ? parseFloat(a.temperature) : -999;
+        const tempB = b.temperature !== null && !isNaN(b.temperature) ? parseFloat(b.temperature) : -999;
+        const humA = a.humidity !== null && !isNaN(a.humidity) ? parseFloat(a.humidity) : -999;
+        const humB = b.humidity !== null && !isNaN(b.humidity) ? parseFloat(b.humidity) : -999;
+
+        switch (sortBy) {
+            case 'time_asc':  return tA - tB;
+            case 'temp_desc': return tempB - tempA;
+            case 'temp_asc':  return tempA - tempB;
+            case 'hum_desc':  return humB - humA;
+            case 'hum_asc':   return humA - humB;
+            case 'time_desc':
+            default:          return tB - tA;
+        }
+    });
+
+    updateHistoryTable(filtered.slice(0, historyLimit));
+}
+window.applySensorClientSortAndFilter = applySensorClientSortAndFilter;
 
 // Sparklines for Temperature and Humidity Cards on Dashboard
 function renderStatSparklines(history) {
@@ -937,7 +1120,7 @@ function setDashboardViewMode(mode) {
 }
 window.setDashboardViewMode = setDashboardViewMode;
 
-// Update history table (simplified 4-column Sensor Data table + Period Average Summary)
+// Update history table (5-column Sensor Data table with Automatic vs Manual Source Badge + Period Summary)
 function updateHistoryTable(history) {
     const tbody = document.getElementById('history-body');
     const dashTbody = document.getElementById('dashboard-history-body');
@@ -949,7 +1132,10 @@ function updateHistoryTable(history) {
     const minMaxHumEl  = document.getElementById('history-minmax-hum');
 
     if (!Array.isArray(history) || history.length === 0) {
-        const emptyMsg = `<tr><td colspan="4" class="text-center text-muted py-3">No sensor readings available for this period.</td></tr>`;
+        const emptyLabel = sensorSourceFilter === 'manual'
+            ? 'No manual readings logged yet. Click "Log Manual Reading" above to record an inspection.'
+            : 'No sensor readings matching your current filter.';
+        const emptyMsg = `<tr><td colspan="5" class="text-center text-muted py-3">${emptyLabel}</td></tr>`;
         if (tbody) tbody.innerHTML = emptyMsg;
         if (dashTbody) dashTbody.innerHTML = emptyMsg;
         if (avgTempEl) avgTempEl.textContent = '-- °C';
@@ -993,6 +1179,18 @@ function updateHistoryTable(history) {
             ? escapeHtml(item.period_label)
             : (item.recorded_at ? new Date(item.recorded_at).toLocaleString([], dateOpts) : '');
 
+        // Clear Reading Source Identification Badge (Automatic IoT vs Manual Entry)
+        const isManualEntry = item.reading_type === 'manual' || item.misting_reason === 'manual_entry';
+        const isMixedEntry  = item.reading_type === 'mixed';
+        let sourceBadge = '';
+        if (isManualEntry) {
+            sourceBadge = '<span class="badge bg-warning bg-opacity-25 border border-warning border-opacity-50" style="font-size:0.71rem; color:#fef3c7 !important;"><i class="fas fa-pen-to-square me-1"></i>Manual Entry</span>';
+        } else if (isMixedEntry) {
+            sourceBadge = `<span class="badge bg-primary bg-opacity-25 border border-primary border-opacity-50" style="font-size:0.71rem; color:#e0f2fe !important;"><i class="fas fa-layer-group me-1"></i>Auto + Manual (${item.manual_count || 1})</span>`;
+        } else {
+            sourceBadge = '<span class="badge bg-info bg-opacity-20 border border-info border-opacity-25" style="font-size:0.71rem; color:#e0f2fe !important;"><i class="fas fa-microchip me-1"></i>Automatic (IoT)</span>';
+        }
+
         // Simplified climate status badge (warm white text for high contrast)
         let targetStatus = '<span class="badge bg-secondary" style="font-size:0.72rem; color:#faf5eb !important;">--</span>';
         if (tempNum !== null && humNum !== null) {
@@ -1012,6 +1210,7 @@ function updateHistoryTable(history) {
         const rowHtml = `
             <tr>
                 <td><span class="small font-monospace" style="color:#cbd5e1;">${ts}</span>${sampleBadge}</td>
+                <td>${sourceBadge}</td>
                 <td><strong class="fw-bold" style="color:#f87171; font-size: 0.92rem;">${temp} °C</strong></td>
                 <td><strong class="fw-bold" style="color:#38bdf8; font-size: 0.92rem;">${hum} %</strong></td>
                 <td>${targetStatus}</td>
@@ -1084,23 +1283,39 @@ function updateDashboard(data) {
         if (headerHumidity) headerHumidity.textContent = '--';
     }
 
-    // Update Misting System (in manual mode, keep desired manual state instead of overwriting with stale sensor telemetry)
-    if (mistingMode === 'auto') {
-        mistingSystemStatus = Boolean(data.misting_system);
+    // Update Misting System (in manual mode or right after a click, keep desired manual state)
+    if (Date.now() > (window._lastMistingClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+        if (mistingMode === 'auto') {
+            mistingSystemStatus = Boolean(data.misting_system);
+        }
+        updateMistingDisplay(mistingSystemStatus);
     }
-    updateMistingDisplay(mistingSystemStatus);
     if (data.recorded_at) {
         document.getElementById('misting-update').textContent = formatUpdateTime(data.recorded_at);
     }
 
-    // Update Exhaust / FAE Fan (in manual mode, keep desired manual state)
-    if (fanMode === 'auto') {
-        fanSystemStatus = Boolean(data.fan_system);
+    // Update Separate Fan (IN2 / GPIO 23)
+    if (Date.now() > (window._lastFanClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+        if (fanMode === 'auto') {
+            fanSystemStatus = Boolean(data.fan_system);
+        }
+        updateFanDisplay(fanSystemStatus);
     }
-    updateFanDisplay(fanSystemStatus);
     const fanUpdateEl = document.getElementById('fan-update');
     if (fanUpdateEl && data.recorded_at) {
         fanUpdateEl.textContent = formatUpdateTime(data.recorded_at);
+    }
+
+    // Update Peltier Cooler (IN3 / GPIO 18)
+    if (Date.now() > (window._lastCoolerClickAt || 0) + MANUAL_CLICK_LOCK_MS) {
+        if (coolerMode === 'auto') {
+            coolerSystemStatus = Boolean(data.cooler_system);
+        }
+        updateCoolerDisplay(coolerSystemStatus);
+    }
+    const coolerUpdateEl = document.getElementById('cooler-update');
+    if (coolerUpdateEl && data.recorded_at) {
+        coolerUpdateEl.textContent = formatUpdateTime(data.recorded_at);
     }
 }
 
@@ -1191,26 +1406,30 @@ function updateMistingModeButtons() {
     }
 }
 
-// Switch misting mode between 'auto' and 'manual'
+// Switch misting mode between 'auto' and 'manual' (Instant 0ms Optimistic UI)
+// When switching to 'manual', keep component ON (never auto-turn off when entering manual mode)
 async function setMistingMode(mode) {
     if (mode !== 'auto' && mode !== 'manual') return;
     if (mode === mistingMode) return;
 
-    const autoBtn = document.getElementById('misting-mode-auto-btn');
-    const manualBtn = document.getElementById('misting-mode-manual-btn');
     const prevMode = mistingMode;
+    const prevStatus = mistingSystemStatus;
 
-    // Optimistic UI state
+    // Instant UI update before network call:
+    // Entering Manual mode turns/keeps the component ON so it never auto-turns off
+    window._lastMistingClickAt = Date.now();
     mistingMode = mode;
+    mistingSystemStatus = (mode === 'manual') ? true : false;
     updateMistingModeButtons();
-    updateMistingDisplay(mode === 'auto' ? false : mistingSystemStatus);
+    updateMistingDisplay(mistingSystemStatus);
 
-    if (autoBtn) autoBtn.disabled = true;
-    if (manualBtn) manualBtn.disabled = true;
+    if (mistingCtrlAbort) mistingCtrlAbort.abort();
+    mistingCtrlAbort = new AbortController();
 
     try {
         const response = await fetch(`${API_BASE_URL}/misting/control`, {
             method: 'POST',
+            signal: mistingCtrlAbort.signal,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
@@ -1218,50 +1437,54 @@ async function setMistingMode(mode) {
             },
             body: JSON.stringify({
                 mode: mode,
-                status: mode === 'auto' ? false : mistingSystemStatus
+                status: mistingSystemStatus
             })
         });
 
         const result = await response.json();
 
         if (response.ok && result.success) {
-            mistingMode = result.desired_mode || mode;
-            if (result.desired_on !== undefined) {
-                mistingSystemStatus = Boolean(result.desired_on);
-            }
-            updateMistingDisplay(mistingSystemStatus);
             updateConnectionStatus(true);
-            showNotification(result.message || `Misting mode switched to ${mode.toUpperCase()}`, 'success');
+            showNotification(
+                mode === 'manual'
+                    ? 'Misting switched to Manual ON (stays ON until you click Turn OFF)'
+                    : (result.message || 'Misting mode switched to AUTO'),
+                'success'
+            );
         } else {
             throw new Error(result.message || 'Failed to switch misting mode');
         }
     } catch (error) {
+        if (error.name === 'AbortError') return;
         console.error('Error changing misting mode:', error);
         mistingMode = prevMode;
+        mistingSystemStatus = prevStatus;
         updateMistingDisplay(mistingSystemStatus);
         updateConnectionStatus(false);
         showNotification('Failed to change misting mode. Please try again.', 'error');
-    } finally {
-        if (autoBtn) autoBtn.disabled = false;
-        if (manualBtn) manualBtn.disabled = false;
     }
 }
 
-// Toggle misting system pump relay
+// Toggle misting system pump relay (Instant 0ms Optimistic UI)
 async function toggleMisting() {
-    const button = document.getElementById('misting-btn');
-    // If user clicked toggle while in Auto mode, automatically switch to Manual mode & turn pump ON
+    const prevMode = mistingMode;
+    const prevStatus = mistingSystemStatus;
     const targetMode = 'manual';
     const newStatus = (mistingMode === 'auto') ? true : !mistingSystemStatus;
-    
-    if (button) {
-        button.disabled = true;
-        button.classList.add('loading');
-    }
+
+    // Instant UI update before network call
+    window._lastMistingClickAt = Date.now();
+    mistingMode = targetMode;
+    mistingSystemStatus = newStatus;
+    updateMistingDisplay(newStatus);
+
+    if (mistingCtrlAbort) mistingCtrlAbort.abort();
+    mistingCtrlAbort = new AbortController();
 
     try {
         const response = await fetch(`${API_BASE_URL}/misting/control`, {
             method: 'POST',
+            signal: mistingCtrlAbort.signal,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
@@ -1273,11 +1496,7 @@ async function toggleMisting() {
         const result = await response.json();
 
         if (response.ok && result.success) {
-            mistingMode = targetMode;
-            mistingSystemStatus = newStatus;
-            updateMistingDisplay(newStatus);
             updateConnectionStatus(true);
-            
             showNotification(
                 newStatus ? 'Misting pump activated (Manual mode)' : 'Misting pump deactivated',
                 'success'
@@ -1286,14 +1505,13 @@ async function toggleMisting() {
             throw new Error(result.message || 'Failed to control misting system');
         }
     } catch (error) {
+        if (error.name === 'AbortError') return;
         console.error('Error controlling misting system:', error);
+        mistingMode = prevMode;
+        mistingSystemStatus = prevStatus;
+        updateMistingDisplay(prevStatus);
         updateConnectionStatus(false);
         showNotification('Failed to control misting system. Please try again.', 'error');
-    } finally {
-        if (button) {
-            button.disabled = false;
-            button.classList.remove('loading');
-        }
     }
 }
 
@@ -1303,7 +1521,7 @@ window.toggleMisting = toggleMisting;
 window.updateMistingDisplay = updateMistingDisplay;
 window.updateMistingModeButtons = updateMistingModeButtons;
 
-// ── Exhaust / FAE Fan Controls ──
+// ── Separate Fan (IN2 / GPIO 23) Controls ──
 function updateFanModeText() {
     const el = document.getElementById('fan-auto-status');
     if (!el) return;
@@ -1312,7 +1530,7 @@ function updateFanModeText() {
         el.textContent = 'Manual mode — use Turn ON/OFF above';
         return;
     }
-    el.textContent = 'Auto (FAE + cooling) — ESP32 regulates air';
+    el.textContent = 'Auto FAE — 2 min every 15 min & dehumidify';
 }
 
 function updateFanDisplay(status) {
@@ -1330,7 +1548,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-fan fa-spin me-2"></i>Auto Running';
                 buttonElement.className = 'control-btn auto-spraying pulse';
-                buttonElement.title = 'Fan is currently running under Auto mode';
+                buttonElement.title = 'Separate Fan (IN2 / GPIO 23) is currently running under Auto mode';
             }
         } else {
             if (statusElement) statusElement.textContent = 'AUTO';
@@ -1341,7 +1559,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
                 buttonElement.className = 'control-btn auto-standby';
-                buttonElement.title = 'ESP32 manages FAE & cooling. Click Manual to toggle fan directly.';
+                buttonElement.title = 'ESP32 manages Fresh Air Exchange on IN2 (GPIO 23). Click Manual to toggle directly.';
             }
         }
     } else {
@@ -1354,7 +1572,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
                 buttonElement.className = 'control-btn off';
-                buttonElement.title = 'Click to turn fan OFF';
+                buttonElement.title = 'Click to turn Separate Fan (IN2) OFF';
             }
         } else {
             if (statusElement) statusElement.textContent = 'OFF';
@@ -1365,7 +1583,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
                 buttonElement.className = 'control-btn';
-                buttonElement.title = 'Click to turn fan ON';
+                buttonElement.title = 'Click to turn Separate Fan (IN2) ON';
             }
         }
     }
@@ -1397,20 +1615,24 @@ async function setFanMode(mode) {
     if (mode !== 'auto' && mode !== 'manual') return;
     if (mode === fanMode) return;
 
-    const autoBtn = document.getElementById('fan-mode-auto-btn');
-    const manualBtn = document.getElementById('fan-mode-manual-btn');
     const prevMode = fanMode;
+    const prevStatus = fanSystemStatus;
 
+    // Instant 0ms Optimistic UI update:
+    // Entering Manual mode turns/keeps Separate Fan ON so it never auto-turns off
+    window._lastFanClickAt = Date.now();
     fanMode = mode;
+    fanSystemStatus = (mode === 'manual') ? true : false;
     updateFanModeButtons();
-    updateFanDisplay(mode === 'auto' ? false : fanSystemStatus);
+    updateFanDisplay(fanSystemStatus);
 
-    if (autoBtn) autoBtn.disabled = true;
-    if (manualBtn) manualBtn.disabled = true;
+    if (fanCtrlAbort) fanCtrlAbort.abort();
+    fanCtrlAbort = new AbortController();
 
     try {
         const response = await fetch(`${API_BASE_URL}/fan/control`, {
             method: 'POST',
+            signal: fanCtrlAbort.signal,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
@@ -1418,45 +1640,45 @@ async function setFanMode(mode) {
             },
             body: JSON.stringify({
                 mode: mode,
-                status: mode === 'auto' ? false : fanSystemStatus
+                status: fanSystemStatus
             })
         });
         const result = await response.json();
 
         if (response.ok && result.success) {
-            fanMode = result.desired_mode || mode;
-            if (result.desired_on !== undefined) {
-                fanSystemStatus = Boolean(result.desired_on);
-            }
-            updateFanDisplay(fanSystemStatus);
-            showNotification(result.message || `Fan mode switched to ${mode.toUpperCase()}`, 'success');
+            showNotification(result.message || `Separate Fan mode switched to ${mode.toUpperCase()}`, 'success');
         } else {
             throw new Error(result.message || 'Failed to switch fan mode');
         }
     } catch (error) {
+        if (error.name === 'AbortError') return;
         console.error('Error changing fan mode:', error);
         fanMode = prevMode;
+        fanSystemStatus = prevStatus;
         updateFanDisplay(fanSystemStatus);
         showNotification('Failed to change fan mode. Please try again.', 'error');
-    } finally {
-        if (autoBtn) autoBtn.disabled = false;
-        if (manualBtn) manualBtn.disabled = false;
     }
 }
 
 async function toggleFan() {
-    const button = document.getElementById('fan-btn');
+    const prevMode = fanMode;
+    const prevStatus = fanSystemStatus;
     const targetMode = 'manual';
     const newStatus = (fanMode === 'auto') ? true : !fanSystemStatus;
 
-    if (button) {
-        button.disabled = true;
-        button.classList.add('loading');
-    }
+    // Instant 0ms Optimistic UI update
+    window._lastFanClickAt = Date.now();
+    fanMode = targetMode;
+    fanSystemStatus = newStatus;
+    updateFanDisplay(newStatus);
+
+    if (fanCtrlAbort) fanCtrlAbort.abort();
+    fanCtrlAbort = new AbortController();
 
     try {
         const response = await fetch(`${API_BASE_URL}/fan/control`, {
             method: 'POST',
+            signal: fanCtrlAbort.signal,
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
@@ -1467,24 +1689,20 @@ async function toggleFan() {
         const result = await response.json();
 
         if (response.ok && result.success) {
-            fanMode = targetMode;
-            fanSystemStatus = newStatus;
-            updateFanDisplay(newStatus);
             showNotification(
-                newStatus ? 'Fan turned ON (Manual mode)' : 'Fan turned OFF',
+                newStatus ? 'Separate Fan (IN2) turned ON (Manual mode)' : 'Separate Fan (IN2) turned OFF',
                 'success'
             );
         } else {
             throw new Error(result.message || 'Failed to control fan');
         }
     } catch (error) {
+        if (error.name === 'AbortError') return;
         console.error('Error toggling fan:', error);
+        fanMode = prevMode;
+        fanSystemStatus = prevStatus;
+        updateFanDisplay(prevStatus);
         showNotification('Failed to control fan. Please try again.', 'error');
-    } finally {
-        if (button) {
-            button.disabled = false;
-            button.classList.remove('loading');
-        }
     }
 }
 
@@ -1492,6 +1710,196 @@ window.setFanMode = setFanMode;
 window.toggleFan = toggleFan;
 window.updateFanDisplay = updateFanDisplay;
 window.updateFanModeButtons = updateFanModeButtons;
+
+// ── Peltier Cooler (IN3 / GPIO 18) Independent Controls ──
+function updateCoolerModeText() {
+    const el = document.getElementById('cooler-auto-status');
+    if (!el) return;
+
+    if (coolerMode === 'manual') {
+        el.textContent = 'Manual mode — use Turn ON/OFF above';
+        return;
+    }
+    el.textContent = 'Auto cooling — ON above target temp, OFF once cooled';
+}
+
+function updateCoolerDisplay(status) {
+    const statusElement = document.getElementById('cooler-status');
+    const badgeElement = document.getElementById('cooler-badge');
+    const buttonElement = document.getElementById('cooler-btn');
+
+    if (coolerMode === 'auto') {
+        if (status) {
+            if (statusElement) statusElement.textContent = 'ON';
+            if (badgeElement) {
+                badgeElement.textContent = 'Auto Cooling';
+                badgeElement.className = 'status-badge status-on pulse';
+            }
+            if (buttonElement) {
+                buttonElement.innerHTML = '<i class="fas fa-snowflake fa-spin me-2"></i>Auto Cooling';
+                buttonElement.className = 'control-btn auto-spraying pulse';
+                buttonElement.title = 'Peltier Cooler (IN3 / GPIO 18) is currently cooling under Auto mode';
+            }
+        } else {
+            if (statusElement) statusElement.textContent = 'AUTO';
+            if (badgeElement) {
+                badgeElement.textContent = 'Auto Ready';
+                badgeElement.className = 'status-badge status-auto';
+            }
+            if (buttonElement) {
+                buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
+                buttonElement.className = 'control-btn auto-standby';
+                buttonElement.title = 'ESP32 turns ON Peltier Cooler (IN3 / GPIO 18) above target temp and OFF once cooled.';
+            }
+        }
+    } else {
+        if (status) {
+            if (statusElement) statusElement.textContent = 'ON';
+            if (badgeElement) {
+                badgeElement.textContent = 'Manual Active';
+                badgeElement.className = 'status-badge status-on';
+            }
+            if (buttonElement) {
+                buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
+                buttonElement.className = 'control-btn off';
+                buttonElement.title = 'Click to turn Peltier Cooler (IN3) OFF';
+            }
+        } else {
+            if (statusElement) statusElement.textContent = 'OFF';
+            if (badgeElement) {
+                badgeElement.textContent = 'Manual Inactive';
+                badgeElement.className = 'status-badge status-off';
+            }
+            if (buttonElement) {
+                buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
+                buttonElement.className = 'control-btn';
+                buttonElement.title = 'Click to turn Peltier Cooler (IN3) ON';
+            }
+        }
+    }
+
+    updateCoolerModeButtons();
+    updateCoolerModeText();
+}
+
+function updateCoolerModeButtons() {
+    const autoBtn = document.getElementById('cooler-mode-auto-btn');
+    const manualBtn = document.getElementById('cooler-mode-manual-btn');
+
+    if (autoBtn && manualBtn) {
+        if (coolerMode === 'auto') {
+            autoBtn.classList.add('active');
+            manualBtn.classList.remove('active');
+            autoBtn.setAttribute('aria-pressed', 'true');
+            manualBtn.setAttribute('aria-pressed', 'false');
+        } else {
+            manualBtn.classList.add('active');
+            autoBtn.classList.remove('active');
+            manualBtn.setAttribute('aria-pressed', 'true');
+            autoBtn.setAttribute('aria-pressed', 'false');
+        }
+    }
+}
+
+async function setCoolerMode(mode) {
+    if (mode !== 'auto' && mode !== 'manual') return;
+    if (mode === coolerMode) return;
+
+    const prevMode = coolerMode;
+    const prevStatus = coolerSystemStatus;
+
+    // Instant 0ms Optimistic UI update:
+    // Entering Manual mode turns/keeps Peltier Cooler ON so it never auto-turns off
+    window._lastCoolerClickAt = Date.now();
+    coolerMode = mode;
+    coolerSystemStatus = (mode === 'manual') ? true : false;
+    updateCoolerModeButtons();
+    updateCoolerDisplay(coolerSystemStatus);
+
+    if (coolerCtrlAbort) coolerCtrlAbort.abort();
+    coolerCtrlAbort = new AbortController();
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/cooler/control`, {
+            method: 'POST',
+            signal: coolerCtrlAbort.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({
+                mode: mode,
+                status: coolerSystemStatus
+            })
+        });
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+            showNotification(result.message || `Peltier Cooler mode switched to ${mode.toUpperCase()}`, 'success');
+        } else {
+            throw new Error(result.message || 'Failed to switch cooler mode');
+        }
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        console.error('Error changing cooler mode:', error);
+        coolerMode = prevMode;
+        coolerSystemStatus = prevStatus;
+        updateCoolerDisplay(coolerSystemStatus);
+        showNotification('Failed to change Peltier Cooler mode. Please try again.', 'error');
+    }
+}
+
+async function toggleCooler() {
+    const prevMode = coolerMode;
+    const prevStatus = coolerSystemStatus;
+    const targetMode = 'manual';
+    const newStatus = (coolerMode === 'auto') ? true : !coolerSystemStatus;
+
+    // Instant 0ms Optimistic UI update
+    window._lastCoolerClickAt = Date.now();
+    coolerMode = targetMode;
+    coolerSystemStatus = newStatus;
+    updateCoolerDisplay(newStatus);
+
+    if (coolerCtrlAbort) coolerCtrlAbort.abort();
+    coolerCtrlAbort = new AbortController();
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/cooler/control`, {
+            method: 'POST',
+            signal: coolerCtrlAbort.signal,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: JSON.stringify({ status: newStatus, mode: targetMode })
+        });
+        const result = await response.json();
+
+        if (response.ok && result.success) {
+            showNotification(
+                newStatus ? 'Peltier Cooler (IN3) turned ON (Manual mode)' : 'Peltier Cooler (IN3) turned OFF',
+                'success'
+            );
+        } else {
+            throw new Error(result.message || 'Failed to control Peltier Cooler');
+        }
+    } catch (error) {
+        if (error.name === 'AbortError') return;
+        console.error('Error toggling cooler:', error);
+        coolerMode = prevMode;
+        coolerSystemStatus = prevStatus;
+        updateCoolerDisplay(prevStatus);
+        showNotification('Failed to control Peltier Cooler. Please try again.', 'error');
+    }
+}
+
+window.setCoolerMode = setCoolerMode;
+window.toggleCooler = toggleCooler;
+window.updateCoolerDisplay = updateCoolerDisplay;
+window.updateCoolerModeButtons = updateCoolerModeButtons;
 
 // Update connection status indicator
 function updateConnectionStatus(connected) {
@@ -2699,13 +3107,58 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function closeCollapsePanel(collapseId) {
+    const el = document.getElementById(collapseId);
+    if (!el) return;
+    if (typeof bootstrap !== 'undefined' && bootstrap.Collapse) {
+        const inst = bootstrap.Collapse.getOrCreateInstance(el, { toggle: false });
+        inst.hide();
+    } else {
+        el.classList.remove('show');
+    }
+}
+window.closeCollapsePanel = closeCollapsePanel;
+
+function resetBatchFilters() {
+    const s = document.getElementById('batch-filter-search');
+    const sp = document.getElementById('batch-filter-species');
+    const so = document.getElementById('batch-sort-select');
+    if (s) s.value = '';
+    if (sp) sp.value = 'all';
+    if (so) so.value = 'date_desc';
+    renderBatchesTable();
+}
+window.resetBatchFilters = resetBatchFilters;
+
 function renderBatchesTable() {
     const tbody = document.getElementById('inc-batches-tbody');
     if (!tbody) return;
 
-    const batches = getBatches();
-    if (batches.length === 0) {
+    const allBatches = getBatches();
+    if (allBatches.length === 0) {
         tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No batches registered.</td></tr>`;
+        return;
+    }
+
+    const searchQ = (document.getElementById('batch-filter-search')?.value || '').trim().toLowerCase();
+    const speciesF = document.getElementById('batch-filter-species')?.value || 'all';
+    const sortBy = document.getElementById('batch-sort-select')?.value || 'date_desc';
+
+    let batches = allBatches.filter(b => {
+        if (searchQ && !String(b.name || '').toLowerCase().includes(searchQ)) return false;
+        if (speciesF !== 'all' && b.type !== speciesF) return false;
+        return true;
+    });
+
+    batches.sort((a, b) => {
+        if (sortBy === 'date_asc') return String(a.start_date || '').localeCompare(String(b.start_date || ''));
+        if (sortBy === 'name_asc') return String(a.name || '').localeCompare(String(b.name || ''));
+        if (sortBy === 'bags_desc') return (Number(b.bags) || 0) - (Number(a.bags) || 0);
+        return String(b.start_date || '').localeCompare(String(a.start_date || ''));
+    });
+
+    if (batches.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center text-muted py-3">No batches match your search/filter.</td></tr>`;
         return;
     }
 
@@ -2815,8 +3268,23 @@ async function submitNewBatchForm({ nameInputId, typeInputId, incubatorInputId, 
     }
 }
 
-// Wire up incubator & overview batch registration listeners
+// Wire up incubator & overview batch registration listeners + Register New Batch toggle state
 document.addEventListener('DOMContentLoaded', () => {
+    const addBatchCollapseEl = document.getElementById('addBatchCollapse');
+    const toggleRegisterBatchBtn = document.getElementById('btn-toggle-register-batch');
+    if (addBatchCollapseEl && toggleRegisterBatchBtn) {
+        addBatchCollapseEl.addEventListener('show.bs.collapse', () => {
+            toggleRegisterBatchBtn.innerHTML = '<i class="fas fa-times me-1"></i> Close Form';
+            toggleRegisterBatchBtn.classList.remove('btn-success');
+            toggleRegisterBatchBtn.classList.add('btn-outline-light');
+        });
+        addBatchCollapseEl.addEventListener('hide.bs.collapse', () => {
+            toggleRegisterBatchBtn.innerHTML = '<i class="fas fa-plus me-1"></i> Register New Batch';
+            toggleRegisterBatchBtn.classList.remove('btn-outline-light');
+            toggleRegisterBatchBtn.classList.add('btn-success');
+        });
+    }
+
     const newBatchForm = document.getElementById('newBatchForm');
     if (newBatchForm) {
         newBatchForm.addEventListener('submit', (e) => {
@@ -3129,6 +3597,87 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+// ── Data Export & Reporting Center + Contextual Table Exports ──
+function openExportReport(reportType, format) {
+    if (!window.KABUTECH_IS_ADMIN) {
+        showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
+        return;
+    }
+    const isSensor = reportType === 'sensor';
+    const form = document.getElementById(isSensor ? 'exportSensorDataForm' : 'exportHarvestLogsForm');
+    const baseEndpoint = isSensor ? `${API_BASE_URL}/export/sensor-data` : `${API_BASE_URL}/export/harvest-logs`;
+    const suffix = format === 'pdf' ? '/pdf' : (format === 'excel' ? '/excel' : '');
+
+    const params = new URLSearchParams();
+    if (form) {
+        const fd = new FormData(form);
+        for (const [k, v] of fd.entries()) {
+            if (v !== null && String(v).trim() !== '') {
+                params.set(k, String(v).trim());
+            }
+        }
+    }
+
+    const qs = params.toString();
+    const url = `${baseEndpoint}${suffix}${qs ? '?' + qs : ''}`;
+
+    if (format === 'pdf') {
+        const win = window.open(url, '_blank');
+        if (!win) {
+            window.location.href = url;
+        }
+    } else {
+        window.location.href = url;
+    }
+}
+window.openExportReport = openExportReport;
+
+// Contextual Export triggered directly next to Sensor Log, Harvest Log, or Analytics Table
+function openContextualExport(reportType, format) {
+    if (!window.KABUTECH_IS_ADMIN) {
+        showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
+        return;
+    }
+    const isSensor = reportType === 'sensor';
+    const baseEndpoint = isSensor ? `${API_BASE_URL}/export/sensor-data` : `${API_BASE_URL}/export/harvest-logs`;
+    const suffix = format === 'pdf' ? '/pdf' : (format === 'excel' ? '/excel' : '');
+    const params = new URLSearchParams();
+
+    if (isSensor) {
+        const start = document.getElementById('history-filter-start')?.value || '';
+        const end   = document.getElementById('history-filter-end')?.value || '';
+        const box   = document.getElementById('history-filter-box')?.value || 'all';
+        if (start) params.set('start_date', start);
+        if (end) params.set('end_date', end);
+        if (box && box !== 'all') params.set('box_id', box);
+        if (sensorSourceFilter && sensorSourceFilter !== 'all') params.set('source', sensorSourceFilter);
+    } else {
+        const start   = document.getElementById('harvest-filter-start')?.value || '';
+        const end     = document.getElementById('harvest-filter-end')?.value || '';
+        const species = document.getElementById('harvest-filter-species')?.value || 'all';
+        const flush   = document.getElementById('harvest-filter-flush')?.value || document.getElementById('corr-filter-flush')?.value || 'all';
+        const search  = (document.getElementById('harvest-filter-search')?.value || document.getElementById('corr-filter-search')?.value || '').trim();
+        if (start) params.set('start_date', start);
+        if (end) params.set('end_date', end);
+        if (species && species !== 'all') params.set('mushroom_type', species);
+        if (flush && flush !== 'all') params.set('flush_number', flush);
+        if (search) params.set('search', search);
+    }
+
+    const qs = params.toString();
+    const url = `${baseEndpoint}${suffix}${qs ? '?' + qs : ''}`;
+
+    if (format === 'pdf') {
+        const win = window.open(url, '_blank');
+        if (!win) {
+            window.location.href = url;
+        }
+    } else {
+        window.location.href = url;
+    }
+}
+window.openContextualExport = openContextualExport;
+
 // ── Reports Exporter: CSV history downloading (Recommendation 4) ──
 async function downloadSensorCsv() {
     try {
@@ -3203,12 +3752,82 @@ async function fetchHarvestLogs() {
         if (data.success) {
             cachedHarvestLogs = data.logs || [];
             renderHarvestSummary(data.summary);
-            renderHarvestTable(cachedHarvestLogs);
+            applyHarvestSortAndFilter();
         }
     } catch (e) {
         console.error('Error fetching harvest logs:', e);
     }
 }
+
+function toggleHarvestSort(col) {
+    const sel = document.getElementById('harvest-sort-select');
+    if (!sel) return;
+    const cur = sel.value;
+    if (col === 'date') sel.value = cur === 'date_desc' ? 'date_asc' : 'date_desc';
+    else if (col === 'weight') sel.value = cur === 'weight_desc' ? 'weight_asc' : 'weight_desc';
+    else if (col === 'be') sel.value = cur === 'be_desc' ? 'be_asc' : 'be_desc';
+    applyHarvestSortAndFilter();
+}
+window.toggleHarvestSort = toggleHarvestSort;
+
+function resetHarvestFilters() {
+    ['harvest-filter-search', 'harvest-filter-start', 'harvest-filter-end'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+    ['harvest-filter-species', 'harvest-filter-flush'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = 'all';
+    });
+    const sortEl = document.getElementById('harvest-sort-select');
+    if (sortEl) sortEl.value = 'date_desc';
+    applyHarvestSortAndFilter();
+}
+window.resetHarvestFilters = resetHarvestFilters;
+
+function applyHarvestSortAndFilter() {
+    const searchQ = (document.getElementById('harvest-filter-search')?.value || '').trim().toLowerCase();
+    const speciesF = document.getElementById('harvest-filter-species')?.value || 'all';
+    const flushF = document.getElementById('harvest-filter-flush')?.value || 'all';
+    const startF = document.getElementById('harvest-filter-start')?.value || '';
+    const endF   = document.getElementById('harvest-filter-end')?.value || '';
+    const sortBy = document.getElementById('harvest-sort-select')?.value || 'date_desc';
+
+    let filtered = (cachedHarvestLogs || []).filter(l => {
+        if (searchQ && !String(l.batch_name || '').toLowerCase().includes(searchQ)) return false;
+        if (speciesF !== 'all' && l.mushroom_type !== speciesF) return false;
+        if (flushF !== 'all') {
+            const fn = Number(l.flush_number) || 1;
+            if (flushF === '3+' ? fn < 3 : fn !== Number(flushF)) return false;
+        }
+        const dStr = l.harvested_at ? String(l.harvested_at).slice(0, 10) : '';
+        if (startF && dStr && dStr < startF) return false;
+        if (endF && dStr && dStr > endF) return false;
+        return true;
+    });
+
+    filtered.sort((a, b) => {
+        const dA = a.harvested_at ? new Date(a.harvested_at).getTime() : 0;
+        const dB = b.harvested_at ? new Date(b.harvested_at).getTime() : 0;
+        const wA = Number(a.weight_grams) || 0;
+        const wB = Number(b.weight_grams) || 0;
+        const beA = a.biological_efficiency != null ? Number(a.biological_efficiency) : -1;
+        const beB = b.biological_efficiency != null ? Number(b.biological_efficiency) : -1;
+
+        switch (sortBy) {
+            case 'date_asc':    return dA - dB;
+            case 'weight_desc': return wB - wA;
+            case 'weight_asc':  return wA - wB;
+            case 'be_desc':     return beB - beA;
+            case 'be_asc':      return beA - beB;
+            case 'date_desc':
+            default:            return dB - dA;
+        }
+    });
+
+    renderHarvestTable(filtered);
+}
+window.applyHarvestSortAndFilter = applyHarvestSortAndFilter;
 
 function renderHarvestSummary(summary) {
     if (!summary) return;
@@ -3491,8 +4110,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// ── 1. Yield vs Environmental Correlation Analytics ──
+// ── 1. Yield vs Environmental Correlation Analytics (with Filtering & Sorting) ──
+let cachedCorrelationLogs = [];
+
 async function loadCorrelationAnalytics() {
+    if (!window.KABUTECH_IS_ADMIN) return;
     const tbody = document.getElementById('correlation-table-body');
     if (!tbody) return;
 
@@ -3506,36 +4128,121 @@ async function loadCorrelationAnalytics() {
         const result = await res.json();
 
         if (!result.success || !result.data || result.data.length === 0) {
+            cachedCorrelationLogs = [];
             tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4"><i class="fas fa-info-circle me-2 text-info"></i>No harvest logs recorded yet. Log a mushroom harvest entry to generate environmental correlation statistics.</td></tr>';
             return;
         }
 
-        let html = '';
-        result.data.forEach(item => {
-            let ratingBadge = '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Optimal Conditions</span>';
-            if (item.avg_temp_7d > 28 || item.avg_hum_7d < 80) {
-                ratingBadge = '<span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle me-1"></i>Sub-Optimal Environment</span>';
-            }
-
-            html += `
-                <tr>
-                    <td class="fw-semibold text-light">${item.batch_name}</td>
-                    <td><span class="small font-monospace" style="color:#cbd5e1;">${item.harvested_at}</span></td>
-                    <td><span class="badge bg-secondary">Flush ${item.flush_number}</span></td>
-                    <td class="fw-bold text-success">${item.weight_grams} g</td>
-                    <td><strong class="fw-bold" style="color: #f87171;"><i class="fas fa-thermometer-half me-1 text-danger opacity-75"></i>${item.avg_temp_7d} °C</strong></td>
-                    <td><strong class="fw-bold" style="color: #38bdf8;"><i class="fas fa-tint me-1 text-info opacity-75"></i>${item.avg_hum_7d} %</strong></td>
-                    <td>${ratingBadge}</td>
-                </tr>
-            `;
-        });
-
-        tbody.innerHTML = html;
+        cachedCorrelationLogs = result.data;
+        applyCorrelationSortAndFilter();
     } catch (e) {
         console.error('Error loading correlation analytics:', e);
         if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Failed to load correlation analytics.</td></tr>';
     }
 }
+
+function toggleCorrelationSort(col) {
+    const sel = document.getElementById('corr-sort-select');
+    if (!sel) return;
+    const cur = sel.value;
+    if (col === 'date') sel.value = cur === 'date_desc' ? 'date_asc' : 'date_desc';
+    else if (col === 'weight') sel.value = cur === 'weight_desc' ? 'weight_asc' : 'weight_desc';
+    else if (col === 'temp') sel.value = cur === 'temp_desc' ? 'temp_asc' : 'temp_desc';
+    else if (col === 'hum') sel.value = cur === 'hum_desc' ? 'hum_asc' : 'hum_desc';
+    applyCorrelationSortAndFilter();
+}
+window.toggleCorrelationSort = toggleCorrelationSort;
+
+function resetCorrelationFilters() {
+    const s = document.getElementById('corr-filter-search');
+    const r = document.getElementById('corr-filter-rating');
+    const f = document.getElementById('corr-filter-flush');
+    const so = document.getElementById('corr-sort-select');
+    if (s) s.value = '';
+    if (r) r.value = 'all';
+    if (f) f.value = 'all';
+    if (so) so.value = 'date_desc';
+    applyCorrelationSortAndFilter();
+}
+window.resetCorrelationFilters = resetCorrelationFilters;
+
+function applyCorrelationSortAndFilter() {
+    const tbody = document.getElementById('correlation-table-body');
+    if (!tbody) return;
+
+    if (!cachedCorrelationLogs || cachedCorrelationLogs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4"><i class="fas fa-info-circle me-2 text-info"></i>No harvest logs recorded yet. Log a mushroom harvest entry to generate environmental correlation statistics.</td></tr>';
+        return;
+    }
+
+    const searchQ = (document.getElementById('corr-filter-search')?.value || '').trim().toLowerCase();
+    const ratingF = document.getElementById('corr-filter-rating')?.value || 'all';
+    const flushF  = document.getElementById('corr-filter-flush')?.value || 'all';
+    const sortBy  = document.getElementById('corr-sort-select')?.value || 'date_desc';
+
+    let rows = cachedCorrelationLogs.filter(item => {
+        if (searchQ && !String(item.batch_name || '').toLowerCase().includes(searchQ)) return false;
+        const isSubOptimal = (Number(item.avg_temp_7d) > 28 || Number(item.avg_hum_7d) < 80);
+        if (ratingF === 'optimal' && isSubOptimal) return false;
+        if (ratingF === 'suboptimal' && !isSubOptimal) return false;
+        if (flushF !== 'all') {
+            const fn = Number(item.flush_number) || 1;
+            if (flushF === '3+' ? fn < 3 : fn !== Number(flushF)) return false;
+        }
+        return true;
+    });
+
+    rows.sort((a, b) => {
+        const dA = a.harvested_at ? new Date(a.harvested_at).getTime() : 0;
+        const dB = b.harvested_at ? new Date(b.harvested_at).getTime() : 0;
+        const wA = Number(a.weight_grams) || 0;
+        const wB = Number(b.weight_grams) || 0;
+        const tA = Number(a.avg_temp_7d) || 0;
+        const tB = Number(b.avg_temp_7d) || 0;
+        const hA = Number(a.avg_hum_7d) || 0;
+        const hB = Number(b.avg_hum_7d) || 0;
+
+        switch (sortBy) {
+            case 'date_asc':    return dA - dB;
+            case 'weight_desc': return wB - wA;
+            case 'weight_asc':  return wA - wB;
+            case 'temp_desc':   return tB - tA;
+            case 'temp_asc':    return tA - tB;
+            case 'hum_desc':    return hB - hA;
+            case 'hum_asc':     return hA - hB;
+            case 'date_desc':
+            default:            return dB - dA;
+        }
+    });
+
+    if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">No correlation records match your filter criteria.</td></tr>';
+        return;
+    }
+
+    let html = '';
+    rows.forEach(item => {
+        let ratingBadge = '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Optimal Conditions</span>';
+        if (item.avg_temp_7d > 28 || item.avg_hum_7d < 80) {
+            ratingBadge = '<span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle me-1"></i>Sub-Optimal Environment</span>';
+        }
+
+        html += `
+            <tr>
+                <td class="fw-semibold text-light">${escapeHtml(item.batch_name)}</td>
+                <td><span class="small font-monospace" style="color:#cbd5e1;">${escapeHtml(item.harvested_at)}</span></td>
+                <td><span class="badge bg-secondary">Flush ${item.flush_number}</span></td>
+                <td class="fw-bold text-success">${item.weight_grams} g</td>
+                <td><strong class="fw-bold" style="color: #f87171;"><i class="fas fa-thermometer-half me-1 text-danger opacity-75"></i>${item.avg_temp_7d} °C</strong></td>
+                <td><strong class="fw-bold" style="color: #38bdf8;"><i class="fas fa-tint me-1 text-info opacity-75"></i>${item.avg_hum_7d} %</strong></td>
+                <td>${ratingBadge}</td>
+            </tr>
+        `;
+    });
+
+    tbody.innerHTML = html;
+}
+window.applyCorrelationSortAndFilter = applyCorrelationSortAndFilter;
 
 // ── 2. Hardware Diagnostics & Health Metrics ──
 async function loadHardwareDiagnostics() {

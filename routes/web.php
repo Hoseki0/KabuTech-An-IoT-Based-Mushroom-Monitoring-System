@@ -53,15 +53,6 @@ Route::middleware('auth.any')->group(function () {
     Route::post('/api/harvest-logs',       [HarvestController::class, 'store']);
     Route::delete('/api/harvest-logs/{id}', [HarvestController::class, 'destroy'])->whereNumber('id');
 
-    // Data, PDF, Excel & CSV Export API
-    Route::get('/api/export/sensor-data',       [ExportController::class, 'exportSensorData']);
-    Route::get('/api/export/sensor-data/excel', [ExportController::class, 'exportSensorExcel']);
-    Route::get('/api/export/sensor-data/pdf',   [ExportController::class, 'exportSensorPdf']);
-    Route::get('/api/export/harvest-logs',      [ExportController::class, 'exportHarvestLogs']);
-    Route::get('/api/export/harvest-logs/excel',[ExportController::class, 'exportHarvestExcel']);
-    Route::get('/api/export/harvest-logs/pdf',  [ExportController::class, 'exportHarvestPdf']);
-    Route::get('/api/analytics/correlation',    [ExportController::class, 'getCorrelationAnalytics']);
-
     // Substrate Batches Lifecycle API
     Route::get('/api/batches',                [BatchController::class, 'index']);
     Route::post('/api/batches',               [BatchController::class, 'store']);
@@ -98,6 +89,15 @@ Route::middleware('auth.any')->group(function () {
         Route::patch('/admin/users/{user}/verify', [AdminController::class, 'verify'])->name('admin.users.verify');
         Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
 
+        // Admin-Only Data Export (PDF / Excel / CSV) & Correlation Analytics API
+        Route::get('/api/export/sensor-data',       [ExportController::class, 'exportSensorData']);
+        Route::get('/api/export/sensor-data/excel', [ExportController::class, 'exportSensorExcel']);
+        Route::get('/api/export/sensor-data/pdf',   [ExportController::class, 'exportSensorPdf']);
+        Route::get('/api/export/harvest-logs',      [ExportController::class, 'exportHarvestLogs']);
+        Route::get('/api/export/harvest-logs/excel',[ExportController::class, 'exportHarvestExcel']);
+        Route::get('/api/export/harvest-logs/pdf',  [ExportController::class, 'exportHarvestPdf']);
+        Route::get('/api/analytics/correlation',    [ExportController::class, 'getCorrelationAnalytics']);
+
         // Data Retention Policy
         Route::get('/admin/retention',        [RetentionController::class, 'index'])->name('admin.retention.index');
         Route::post('/admin/retention',       [RetentionController::class, 'update'])->name('admin.retention.update');
@@ -132,9 +132,13 @@ Route::prefix('api')->withoutMiddleware(['web'])->group(function () {
     // Get desired misting state (manual command)
     Route::get('/misting/status', [IoTController::class, 'getMistingStatus']);
 
-    // Fan control (mirrors misting_control pattern)
+    // Fan control — Separate Fan on IN2 / GPIO 23
     Route::post('/fan/control', [IoTController::class, 'controlFan']);
     Route::get('/fan/status',   [IoTController::class, 'getFanStatus']);
+
+    // Peltier Cooler control — TEC1-12706 + Built-in Fan on IN3 / GPIO 18
+    Route::post('/cooler/control', [IoTController::class, 'controlCooler']);
+    Route::get('/cooler/status',   [IoTController::class, 'getCoolerStatus']);
 
     // Get sensor data history
     Route::get('/sensor-data/history', [IoTController::class, 'getHistory']);

@@ -11,7 +11,7 @@
    Bump CACHE_VERSION whenever you change cached static files.
    ══════════════════════════════════════════════════════════════ */
 
-const CACHE_VERSION = 'v27';
+const CACHE_VERSION = 'v37';
 const STATIC_CACHE  = `kabutech-static-${CACHE_VERSION}`;
 const PAGE_CACHE    = `kabutech-pages-${CACHE_VERSION}`;
 const API_CACHE     = `kabutech-api-${CACHE_VERSION}`;
@@ -48,6 +48,7 @@ const API_NO_CACHE = [
     '/api/camera/control',
     '/api/misting/',
     '/api/fan/',
+    '/api/cooler/',
     '/api/csrf-token',
     '/api/export/',
 ];
@@ -134,8 +135,8 @@ self.addEventListener('fetch', (event) => {
     // Page navigations (opening / reloading the dashboard)
     if (req.mode === 'navigate') {
         const path = url.pathname.slice(BASE.length);
-        if (/^\/(login|register|forgot-password|reset-password)/.test(path)) {
-            return; // Never cache auth pages with CSRF tokens
+        if (/^\/(login|register|forgot-password|reset-password|api\/)/.test(path)) {
+            return; // Never intercept auth pages or /api/export PDF/Excel/CSV downloads as dashboard HTML
         }
         event.respondWith(networkFirstPage(req));
         return;
@@ -214,13 +215,14 @@ async function networkFirstApi(req) {
     });
 }
 
-// Static: serve from cache instantly, refresh in background when online
+// Static: serve from cache instantly (respecting ?v= version query strings), refresh in background when online
 async function staleWhileRevalidate(req, cacheName) {
     const cache = await caches.open(cacheName);
-    const cached = await cache.match(req, { ignoreSearch: true });
+    const hasVersionQuery = req.url.includes('?');
+    const cached = await cache.match(req, { ignoreSearch: !hasVersionQuery });
     if (isBrowserOffline() && cached) return cached;
 
-    const network = fetch(req)
+    const network = fetch(req, { cache: 'no-cache' })
         .then((res) => {
             if (res.ok) cache.put(req, res.clone());
             return res;
