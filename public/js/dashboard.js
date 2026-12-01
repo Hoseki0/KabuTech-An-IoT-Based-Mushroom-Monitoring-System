@@ -2018,7 +2018,7 @@ function formatGrowPrediction(pred) {
         }
     }
 
-    // Update ML progress container
+    // Update predictive growth progress container
     if (progressContainer) {
         progressContainer.classList.remove('d-none');
         const pct = Math.min(100, Math.max(0, pred.growth_progress_percent ?? 0));
@@ -2200,18 +2200,18 @@ async function fetchGrowOverview() {
             humCard.classList.remove('border', 'border-warning', 'border-success');
         }
 
-        // Update live ML percentage readouts for growth and prediction system
-        updateMlAnalyticsDisplay(g);
+        // Update live API predictive forecast percentage readouts
+        updatePredictiveForecastDisplay(g);
     } catch (e) {
         console.error('fetchGrowOverview', e);
     }
 }
 
-// Update comprehensive ML % display for growth progress and model prediction
-function updateMlAnalyticsDisplay(growData) {
+// Update comprehensive API predictive forecast display for growth progress and harvest schedule
+function updatePredictiveForecastDisplay(growData) {
     if (!growData) return;
 
-    const summary = growData.ml_summary || {};
+    const summary = growData.forecast_summary || {};
     const pred = growData.prediction;
     const incPred = growData.incubation_prediction;
     const fruitStartPred = growData.fruiting_start_prediction;
@@ -2222,11 +2222,11 @@ function updateMlAnalyticsDisplay(growData) {
 
     const confPct = summary.prediction_confidence_percent !== undefined
         ? summary.prediction_confidence_percent
-        : (pred?.confidence_score ?? 86);
+        : (pred?.confidence_score ?? 88);
 
-    const r2Pct = summary.model_fit_r2_percent !== undefined
-        ? summary.model_fit_r2_percent
-        : (pred?.model_details?.r_squared ? Math.round(pred.model_details.r_squared * 100) : 86);
+    const accuracyPct = summary.forecast_accuracy_percent !== undefined
+        ? summary.forecast_accuracy_percent
+        : (pred?.forecast_details?.accuracy_percent ?? 90);
 
     const velocity = summary.daily_growth_velocity !== undefined
         ? summary.daily_growth_velocity
@@ -2363,7 +2363,7 @@ function updateMlAnalyticsDisplay(growData) {
             mainConfLabel.className = 'badge mush-badge is-learning';
         }
     }
-    if (mainR2PctEl) mainR2PctEl.textContent = `${r2Pct}% Fit`;
+    if (mainR2PctEl) mainR2PctEl.textContent = `${accuracyPct}% Score`;
 
     // 4. Environmental Efficiency Scores (Temperature & Humidity)
     const tempEff = summary.temp_efficiency_percent ?? (pred?.temp_efficiency_percent ?? (pred?.environmental_telemetry?.temp_efficiency_percent ?? null));
@@ -3835,7 +3835,7 @@ function renderHarvestTable(logs) {
         if (l.temperature != null && l.humidity != null) {
             let statusBadge = '';
             if (l.climate_status === 'optimal') {
-                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded batch climate is within optimal ML training band"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
+                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded batch climate is within optimal species target range"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
             } else if (l.climate_status === 'suboptimal') {
                 statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Sub-optimal</span>`;
             }
@@ -4649,12 +4649,12 @@ window.toggleCameraFlash = toggleCameraFlash;
 window.toggleCameraFullscreen = toggleCameraFullscreen;
 window.onCameraStreamLoad = onCameraStreamLoad;
 
-// ── Machine Learning Harvest Prediction Model Metrics ──
-async function loadMlModelMetrics(forceRefresh = false) {
+// ── API Predictive Analysis & Weather Forecast Modal ──
+async function loadApiPredictiveAnalysis(forceRefresh = false) {
     try {
         const url = forceRefresh
-            ? `${API_BASE_URL}/prediction/model-metrics?refresh=1`
-            : `${API_BASE_URL}/prediction/model-metrics`;
+            ? `${API_BASE_URL}/prediction/analysis?refresh=1`
+            : `${API_BASE_URL}/prediction/analysis`;
         const res = await fetch(url, {
             headers: { 'Accept': 'application/json' },
         });
@@ -4662,31 +4662,95 @@ async function loadMlModelMetrics(forceRefresh = false) {
         const data = await res.json();
         if (!data.success) return;
 
+        // 1. External Open-Meteo Weather Forecast API Banner & 7-Day Strip
+        const weather = data.weather_forecast || {};
+        const providerEl = document.getElementById('modal-weather-provider');
+        const statusBadgeEl = document.getElementById('modal-api-status-badge');
+        const advisoryEl = document.getElementById('modal-weather-advisory');
+        const stripEl = document.getElementById('modal-daily-weather-strip');
+
+        if (providerEl && weather.provider) {
+            providerEl.textContent = weather.provider;
+        }
+        if (statusBadgeEl) {
+            statusBadgeEl.textContent = weather.status_label || (weather.connected ? 'Live API Synced' : 'Standby Baseline');
+            statusBadgeEl.className = weather.connected
+                ? 'badge bg-success-subtle text-success border border-success'
+                : 'badge bg-warning-subtle text-warning border border-warning';
+        }
+        if (advisoryEl && weather.advisory) {
+            advisoryEl.textContent = weather.advisory;
+        }
+        if (stripEl) {
+            const days = Array.isArray(weather.daily_forecast) ? weather.daily_forecast : [];
+            if (days.length > 0) {
+                stripEl.innerHTML = days.map(d => {
+                    const label = new Date(`${d.date}T00:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+                    return `<div class="px-2 py-1 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25 text-center" style="font-size:0.7rem; min-width:86px;">
+                        <div class="text-muted">${escapeHtml(label)}</div>
+                        <div class="fw-bold text-warning">${d.temp_max}° / ${d.temp_min}°C</div>
+                        <div class="text-info">${d.humidity_mean}% RH</div>
+                    </div>`;
+                }).join('');
+            } else {
+                stripEl.innerHTML = '';
+            }
+        }
+
+        // Outdoor Weather Summary Fields
+        const outCurrEl = document.getElementById('modal-outdoor-current');
+        const out7dTempEl = document.getElementById('modal-outdoor-7d-temp');
+        const out7dHumEl = document.getElementById('modal-outdoor-7d-hum');
+        if (outCurrEl && weather.current_outdoor_temp != null) {
+            outCurrEl.textContent = `${weather.current_outdoor_temp} °C • ${weather.current_outdoor_hum ?? '--'}% RH`;
+        }
+        if (out7dTempEl && weather.next_7d_avg_high_temp != null) {
+            out7dTempEl.textContent = `${weather.next_7d_avg_high_temp} °C / ${weather.next_7d_avg_low_temp} °C`;
+        }
+        if (out7dHumEl && weather.next_7d_avg_humidity != null) {
+            out7dHumEl.textContent = `${weather.next_7d_avg_humidity}% RH (${weather.ambient_heat_load || 'Normal'})`;
+        }
+
+        // 2. Species Predictive Baselines Table
+        const profiles = data.species_profiles || {};
         const tableBody = document.getElementById('modal-species-params-table');
-        if (tableBody && data.models) {
+        if (tableBody && Object.keys(profiles).length > 0) {
             let html = '';
-            const labels = {
-                oyster_white: 'White Oyster Mushroom',
-                oyster_brown: 'Brown Oyster Mushroom'
-            };
-            for (const [key, m] of Object.entries(data.models)) {
+            for (const [key, sp] of Object.entries(profiles)) {
                 html += `<tr>
-                    <td class="text-start fw-semibold">${labels[key] || key}</td>
-                    <td>${m.intercept_days} d</td>
-                    <td class="${m.coef_temp_deviation < 0 ? 'text-success' : 'text-danger'}">${m.coef_temp_deviation > 0 ? '+' : ''}${m.coef_temp_deviation} d/°C</td>
-                    <td class="text-warning">+${m.coef_hum_deficit} d/%</td>
-                    <td class="text-info">+${m.coef_flush_number} d</td>
-                    <td class="fw-bold text-success">${m.r_squared} (${Math.round(m.r_squared * 100)}%)</td>
-                    <td><span class="badge ${m.is_calibrated ? 'bg-success' : 'bg-info'}">${m.is_calibrated ? 'Empirical Fit' : 'Calibrated Priors'}</span></td>
+                    <td class="text-start fw-semibold">${escapeHtml(sp.species_label || key)}</td>
+                    <td class="fw-semibold">${sp.base_fruiting_days} days</td>
+                    <td>${escapeHtml(sp.optimal_temp_label || '20–26 °C')}</td>
+                    <td>${escapeHtml(sp.optimal_hum_label || '80–95% RH')}</td>
+                    <td class="text-info fw-semibold">${sp.avg_be_percent}%</td>
+                    <td class="fw-bold text-success">${sp.accuracy_percent}% (±${sp.forecast_margin_days}d)</td>
+                    <td><span class="badge ${sp.has_history ? 'bg-success' : 'bg-info'}">${sp.has_history ? `${sp.historical_batches} Batches + API` : 'Weather API + Baseline'}</span></td>
                 </tr>`;
             }
             tableBody.innerHTML = html;
         }
 
-        // Populate active telemetry in modal if prediction is present
+        // 3. Populate Live Chamber Impact & Forecast Summary
+        const selectedType = document.getElementById('mushroom-type-select')?.value || 'oyster_white';
+        const activeSpecies = profiles[selectedType] || profiles.oyster_white || {};
+
+        const accEl = document.getElementById('modal-forecast-accuracy');
+        const marEl = document.getElementById('modal-forecast-margin');
+        const batEl = document.getElementById('modal-forecast-batches');
+        const velEl = document.getElementById('modal-forecast-velocity');
+
+        const details = activeGrowPrediction?.forecast_details || {};
+        const accScore = details.accuracy_percent ?? activeSpecies.accuracy_percent ?? 90;
+        const marginDays = details.forecast_margin_days ?? activeSpecies.forecast_margin_days ?? 0.45;
+        const batchesCount = details.historical_batches ?? activeSpecies.historical_batches ?? 0;
+
+        if (accEl) accEl.textContent = `${accScore}% Score`;
+        if (marEl) marEl.textContent = `±${marginDays} days`;
+        if (batEl) batEl.textContent = `${batchesCount} harvest records`;
+        if (velEl) velEl.textContent = `${activeGrowPrediction?.daily_growth_velocity ?? 1.0}x normal pace`;
+
         if (activeGrowPrediction && activeGrowPrediction.environmental_telemetry) {
             const env = activeGrowPrediction.environmental_telemetry;
-            const mod = activeGrowPrediction.model_details || {};
             const tEl = document.getElementById('modal-telemetry-temp');
             const taEl = document.getElementById('modal-telemetry-temp-adj');
             const hEl = document.getElementById('modal-telemetry-hum');
@@ -4694,53 +4758,57 @@ async function loadMlModelMetrics(forceRefresh = false) {
             const teEl = document.getElementById('modal-temp-efficiency');
             const heEl = document.getElementById('modal-hum-efficiency');
             const eeEl = document.getElementById('modal-env-efficiency');
-            const r2El = document.getElementById('modal-model-r2');
-            const maeEl = document.getElementById('modal-model-mae');
-            const samEl = document.getElementById('modal-model-samples');
-            const velEl = document.getElementById('modal-model-velocity');
 
-            if (tEl) tEl.textContent = `${env.avg_temperature} °C (ideal: ${env.optimal_temperature} °C)`;
+            if (tEl) tEl.textContent = `${env.avg_temperature} °C (target: ${env.optimal_temperature} °C)`;
             if (taEl) {
                 const adj = env.temp_adjustment_days;
-                taEl.textContent = `${adj > 0 ? '+' : ''}${adj} days (${adj < 0 ? 'faster' : 'lag'})`;
-                taEl.className = adj < 0 ? 'fw-semibold text-success' : 'fw-semibold text-warning';
+                taEl.textContent = `${adj > 0 ? '+' : ''}${adj} days (${adj < 0 ? 'faster' : (adj > 0 ? 'slower' : 'on target')})`;
+                taEl.className = adj <= 0 ? 'fw-semibold text-success' : 'fw-semibold text-warning';
             }
-            if (hEl) hEl.textContent = `${env.avg_humidity} % RH`;
+            if (hEl) hEl.textContent = `${env.avg_humidity}% RH`;
             if (haEl) {
                 const hadj = env.hum_adjustment_days;
-                hadj.textContent = `${hadj > 0 ? '+' : ''}${hadj} days lag`;
+                haEl.textContent = hadj > 0 ? `+${hadj} days delay` : 'Optimal (0d delay)';
                 haEl.className = hadj > 0 ? 'fw-semibold text-warning' : 'fw-semibold text-success';
             }
             if (teEl) teEl.textContent = env.temp_efficiency_percent != null ? `${env.temp_efficiency_percent}%` : '100%';
             if (heEl) heEl.textContent = env.hum_efficiency_percent != null ? `${env.hum_efficiency_percent}%` : '100%';
             if (eeEl) eeEl.textContent = env.climate_efficiency_percent != null ? `${env.climate_efficiency_percent}%` : '100%';
-
-            const r2Val = mod.r_squared ?? 0.86;
-            if (r2El) r2El.textContent = `${r2Val} (${Math.round(r2Val * 100)}% Fit)`;
-            if (maeEl) maeEl.textContent = `${mod.mae_days ?? '0.45'} days`;
-            if (samEl) samEl.textContent = `${mod.training_samples ?? 0} batches`;
-            if (velEl) velEl.textContent = `${activeGrowPrediction.daily_growth_velocity ?? 1.0}x nominal`;
+        } else {
+            // Even when fruiting hasn't started yet, display latest live chamber readings if available
+            const liveTemp = document.getElementById('header-temp')?.textContent;
+            const liveHum = document.getElementById('header-humidity')?.textContent;
+            const tEl = document.getElementById('modal-telemetry-temp');
+            const hEl = document.getElementById('modal-telemetry-hum');
+            const teEl = document.getElementById('modal-temp-efficiency');
+            const heEl = document.getElementById('modal-hum-efficiency');
+            const eeEl = document.getElementById('modal-env-efficiency');
+            if (tEl && liveTemp && liveTemp !== '--') tEl.textContent = `${liveTemp} °C (live reading)`;
+            if (hEl && liveHum && liveHum !== '--') hEl.textContent = `${liveHum}% RH (live reading)`;
+            if (teEl) teEl.textContent = document.getElementById('ml-temp-efficiency')?.textContent || '—';
+            if (heEl) heEl.textContent = document.getElementById('ml-hum-efficiency')?.textContent || '—';
+            if (eeEl) eeEl.textContent = document.getElementById('ml-env-efficiency')?.textContent || '—';
         }
     } catch (err) {
-        console.warn('Failed to load ML model metrics:', err);
+        console.warn('Failed to load API predictive analysis:', err);
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const mlModalEl = document.getElementById('mlModelModal');
-    if (mlModalEl) {
-        mlModalEl.addEventListener('show.bs.modal', () => loadMlModelMetrics(false));
+    const forecastModalEl = document.getElementById('apiForecastModal');
+    if (forecastModalEl) {
+        forecastModalEl.addEventListener('show.bs.modal', () => loadApiPredictiveAnalysis(false));
     }
-    const refreshMlBtn = document.getElementById('btn-refresh-ml-metrics');
-    if (refreshMlBtn) {
-        refreshMlBtn.addEventListener('click', async () => {
-            refreshMlBtn.disabled = true;
-            refreshMlBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Recalculating…';
-            await loadMlModelMetrics(true);
+    const refreshForecastBtn = document.getElementById('btn-refresh-api-forecast');
+    if (refreshForecastBtn) {
+        refreshForecastBtn.addEventListener('click', async () => {
+            refreshForecastBtn.disabled = true;
+            refreshForecastBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Syncing API…';
+            await loadApiPredictiveAnalysis(true);
             await fetchGrowOverview();
-            refreshMlBtn.disabled = false;
-            refreshMlBtn.innerHTML = '<i class="fas fa-arrows-rotate me-1"></i> Recalculate Model';
-            showNotification('ML prediction model recalculated with latest telemetry!', 'success');
+            refreshForecastBtn.disabled = false;
+            refreshForecastBtn.innerHTML = '<i class="fas fa-arrows-rotate me-1"></i> Refresh API Forecast';
+            showNotification('Weather & harvest predictive forecast synced with latest API data!', 'success');
         });
     }
 });

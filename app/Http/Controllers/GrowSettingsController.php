@@ -7,8 +7,8 @@ use App\Models\SensorData;
 use App\Services\FruitingStartPredictionService;
 use App\Services\HarvestPredictionService;
 use App\Services\IncubationPredictionService;
-use App\Services\MlHarvestPredictionModel;
 use App\Services\MushroomSpeciesCatalog;
+use App\Services\PredictiveAnalysisService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,8 +30,9 @@ class GrowSettingsController extends Controller
         $harvestPred    = HarvestPredictionService::predict($settings->fruiting_started_at, $key);
         $fruitingStartPred = $settings->fruiting_started_at ? null : FruitingStartPredictionService::predict($key);
 
-        $trainedMetrics = MlHarvestPredictionModel::trainOrFit($key);
-        $modelFitPct    = (int) round(($trainedMetrics['r_squared'] ?? 0.86) * 100);
+        $speciesForecast = PredictiveAnalysisService::analyzeSpecies($key);
+        $weatherForecast = PredictiveAnalysisService::fetchWeatherForecast(false);
+        $forecastAccuracyPct = (int) ($speciesForecast['accuracy_percent'] ?? 90);
 
         $activePhase     = 'none';
         $growthProgress  = 0;
@@ -103,18 +104,20 @@ class GrowSettingsController extends Controller
             'fruiting_started_at' => $settings->fruiting_started_at?->toIso8601String(),
             'fruiting_start_prediction' => $fruitingStartPred,
             'prediction' => $harvestPred,
+            'weather_forecast' => $weatherForecast,
             'environment' => $env,
-            'ml_summary' => [
+            'forecast_summary' => [
                 'active_phase'                  => $activePhase,
                 'growth_progress_percent'       => $growthProgress,
                 'prediction_confidence_percent' => $confidenceScore,
-                'model_fit_r2_percent'          => $modelFitPct,
+                'forecast_accuracy_percent'     => $forecastAccuracyPct,
                 'daily_growth_velocity'         => $dailyVelocity,
-                'mae_days'                      => $trainedMetrics['mae_days'] ?? 0.45,
-                'sample_size'                   => $trainedMetrics['sample_size'] ?? 0,
+                'forecast_margin_days'          => $speciesForecast['forecast_margin_days'] ?? 0.45,
+                'historical_batches'            => $speciesForecast['historical_batches'] ?? 0,
                 'temp_efficiency_percent'       => $tempEfficiency,
                 'hum_efficiency_percent'        => $humEfficiency,
                 'climate_efficiency_percent'    => $envEfficiency,
+                'weather_api_connected'         => (bool) ($weatherForecast['connected'] ?? false),
             ],
             'latest' => $latest ? [
                 'temperature' => $latest->temperature !== null ? (float) $latest->temperature : null,
@@ -196,7 +199,7 @@ class GrowSettingsController extends Controller
     }
 
     /**
-     * On-demand Machine Learning Harvest Prediction API endpoint.
+     * On-demand API Predictive Harvest Forecast endpoint.
      */
     public function getHarvestPrediction(Request $request): JsonResponse
     {
@@ -225,7 +228,7 @@ class GrowSettingsController extends Controller
         $flushNumber = max(1, (int) $request->query('flush_number', 1));
         $substrateWeight = $request->has('substrate_weight_grams') ? (float) $request->query('substrate_weight_grams') : null;
 
-        $prediction = MlHarvestPredictionModel::predict(
+        $prediction = PredictiveAnalysisService::predict(
             $fruitingStartedAt,
             $mushroomKey,
             $boxId,
@@ -240,26 +243,28 @@ class GrowSettingsController extends Controller
     }
 
     /**
-     * Machine Learning Model Metadata & Training Statistics.
+     * API Predictive Analysis & Live External Weather Forecast Metadata.
      */
-    public function getModelMetrics(Request $request): JsonResponse
+    public function getPredictiveAnalysis(Request $request): JsonResponse
     {
-        if ($request->has('refresh') && $request->boolean('refresh')) {
-            MlHarvestPredictionModel::clearCache();
+        $forceRefresh = $request->has('refresh') && $request->boolean('refresh');
+        if ($forceRefresh) {
+            PredictiveAnalysisService::clearCache();
         }
 
-        $whiteMetrics = MlHarvestPredictionModel::trainOrFit('oyster_white');
-        $brownMetrics = MlHarvestPredictionModel::trainOrFit('oyster_brown');
+        $weatherForecast = PredictiveAnalysisService::fetchWeatherForecast($forceRefresh);
+        $whiteAnalysis   = PredictiveAnalysisService::analyzeSpecies('oyster_white');
+        $brownAnalysis   = PredictiveAnalysisService::analyzeSpecies('oyster_brown');
 
         return response()->json([
             'success' => true,
-            'models' => [
-                'oyster_white' => $whiteMetrics,
-                'oyster_brown' => $brownMetrics,
+            'species_profiles' => [
+                'oyster_white' => $whiteAnalysis,
+                'oyster_brown' => $brownAnalysis,
             ],
-            'base_temp_celsius' => MlHarvestPredictionModel::BASE_TEMP_CELSIUS,
-            'ridge_lambda' => MlHarvestPredictionModel::RIDGE_LAMBDA,
-            'description' => 'Thermal-Time Growth Degree Day & Environmental Stress Multi-variable Ridge Regression Model',
+            'weather_forecast' => $weatherForecast,
+            'base_growth_temp_celsius' => PredictiveAnalysisService::BASE_GROWTH_TEMP_CELSIUS,
+            'description' => 'Multi-Source API Predictive Analysis (Open-Meteo 7-Day Weather Forecast API + Chamber Sensors + Historical Harvest Analytics)',
         ]);
     }
 }

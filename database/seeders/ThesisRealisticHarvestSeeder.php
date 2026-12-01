@@ -3,23 +3,22 @@
 namespace Database\Seeders;
 
 use App\Models\HarvestLog;
-use App\Services\MlHarvestPredictionModel;
+use App\Services\PredictiveAnalysisService;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 class ThesisRealisticHarvestSeeder extends Seeder
 {
     /**
-     * Seeds realistic oyster mushroom harvest logs paired with existing sensor telemetry.
+     * Seeds realistic oyster mushroom harvest logs paired with existing sensor readings.
      * Calibrated for compact incubator boxes holding 4–5 fruiting bags max (1,000g per bag).
-     * This provides the ML model with enough empirical data (>= 4 records per species)
-     * to train the multi-variable Ridge Regression, compute real R^2, and calculate genuine MAE.
+     * Provides historical harvest baselines for the API Predictive Analysis service.
      */
     public function run(): void
     {
         // Clear previous logs to avoid duplicates
         HarvestLog::truncate();
-        MlHarvestPredictionModel::clearCache();
+        PredictiveAnalysisService::clearCache();
 
         $batches = [
             // Batch 1: White Oyster, 1st flush (4 fruiting bags = 4,000g substrate, optimal conditions)

@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=42">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=43">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -549,7 +549,7 @@
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div class="d-flex align-items-center gap-2">
                         <span class="fw-semibold"><i class="fas fa-seedling me-2 mush-text"></i>Crop Growth & Harvest Forecast</span>
-                        <span class="badge mush-badge is-good" id="ml-badge-status" style="font-size:0.75rem;"><i class="fas fa-seedling me-1"></i> Smart Monitor Active</span>
+                        <span class="badge mush-badge is-good" id="ml-badge-status" style="font-size:0.75rem;"><i class="fas fa-cloud-sun-rain me-1"></i> API Forecast Active</span>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <button type="button" class="btn btn-sm btn-manual-entry py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="collapse" data-bs-target="#overviewManualSensorCollapse" aria-expanded="false" aria-controls="overviewManualSensorCollapse">
@@ -558,7 +558,7 @@
                         <button type="button" class="btn btn-sm btn-success py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="collapse" data-bs-target="#overviewBatchCollapse" aria-expanded="false" aria-controls="overviewBatchCollapse">
                             <i class="fas fa-plus me-1"></i> Register Batch
                         </button>
-                        <button type="button" class="btn btn-sm py-1 px-2 mush-link" style="font-size:0.76rem; border: 1px solid var(--mush-border); background: rgba(16, 185, 129, 0.14); color: #ffffff;" data-bs-toggle="modal" data-bs-target="#mlModelModal"><i class="fas fa-chart-line me-1"></i> Technical Metrics</button>
+                        <button type="button" class="btn btn-sm py-1 px-2 mush-link" style="font-size:0.76rem; border: 1px solid var(--mush-border); background: rgba(16, 185, 129, 0.14); color: #ffffff;" data-bs-toggle="modal" data-bs-target="#apiForecastModal"><i class="fas fa-cloud-sun me-1"></i> API Forecast</button>
                     </div>
                 </div>
                 <div class="collapse" id="overviewManualSensorCollapse">
@@ -700,8 +700,8 @@
                                         </div>
                                     </div>
                                     <div class="text-sm-end">
-                                        <span class="small text-muted d-block">Data Accuracy</span>
-                                        <span class="fw-bold mush-text-cream" id="ml-main-r2-pct">86% Fit</span>
+                                        <span class="small text-muted d-block">Forecast Score</span>
+                                        <span class="fw-bold mush-text-cream" id="ml-main-r2-pct">90% Score</span>
                                     </div>
                                 </div>
                                 <!-- Reliability Bar -->
@@ -710,7 +710,7 @@
                                 </div>
                                 <div class="d-flex flex-wrap justify-content-between gap-1 text-muted mt-2" style="font-size: 0.75rem;">
                                     <span id="ml-pred-harvest-date" class="mush-text-cream"><i class="fas fa-calendar-check me-1 mush-text"></i>Expected Harvest: Ready when fruiting starts</span>
-                                    <span id="ml-model-algo-tag" role="button" data-bs-toggle="modal" data-bs-target="#mlModelModal" class="mush-link" title="View technical statistics for evaluation/panelists"><i class="fas fa-chart-line me-1"></i>View Technical Model</span>
+                                    <span id="ml-model-algo-tag" role="button" data-bs-toggle="modal" data-bs-target="#apiForecastModal" class="mush-link" title="View live weather & chamber predictive analysis"><i class="fas fa-cloud-sun me-1"></i>View Weather &amp; API Forecast</span>
                                 </div>
                             </div>
                         </div>
@@ -1299,7 +1299,7 @@
                                     <th>Flush #</th>
                                     <th style="cursor:pointer;" onclick="toggleHarvestSort('weight')">Fresh Weight <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th style="cursor:pointer;" onclick="toggleHarvestSort('be')">BE % <i class="fas fa-sort ms-1 small text-muted"></i></th>
-                                    <th>Grow Climate &amp; ML Target</th>
+                                    <th>Grow Climate &amp; Target Range</th>
                                     <th>Action</th>
                                 </tr>
                             </thead>
@@ -1657,22 +1657,21 @@
               </select>
             </div>
 
-            <!-- Best Climate for ML Model Training Guidance Card -->
+            <!-- Optimal Climate for Predictive Harvest Forecast Card -->
             <div class="col-12">
               <div class="p-2 rounded mush-banner border border-secondary border-opacity-25" id="harvest-best-climate-card">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="small fw-semibold mush-text-cream">
-                    <i class="fas fa-bullseye text-warning me-1"></i> Best Climate for ML Model Training
+                    <i class="fas fa-bullseye text-warning me-1"></i> Optimal Climate for Harvest Forecast
                   </span>
                   <span class="badge mush-badge is-good" id="harvest-best-species-badge" style="font-size:0.7rem;">White Oyster Baseline</span>
                 </div>
                 <div class="d-flex flex-wrap gap-3 small text-muted" style="font-size:0.75rem;">
-                  <span><i class="fas fa-thermometer-half text-danger me-1"></i>Best Temp: <strong class="mush-text-cream" id="harvest-modal-best-temp">20 – 24 °C</strong></span>
-                  <span><i class="fas fa-droplet text-info me-1"></i>Best Humidity: <strong class="mush-text-cream" id="harvest-modal-best-hum">85 – 95 % RH</strong></span>
-                  <span><i class="fas fa-dna text-success me-1"></i>Base Temp ($T_{base}$): <strong class="mush-text-cream">10.0 °C</strong></span>
+                  <span><i class="fas fa-thermometer-half text-danger me-1"></i>Target Temp: <strong class="mush-text-cream" id="harvest-modal-best-temp">20 – 24 °C</strong></span>
+                  <span><i class="fas fa-droplet text-info me-1"></i>Target Humidity: <strong class="mush-text-cream" id="harvest-modal-best-hum">85 – 95 % RH</strong></span>
                 </div>
                 <small class="text-muted d-block mt-1" style="font-size:0.7rem;">
-                  <i class="fas fa-info-circle me-1"></i> Logging batch temperature and humidity directly trains the ML thermal growth model against environmental stress deviation.
+                  <i class="fas fa-info-circle me-1"></i> Recording batch temperature and humidity refines the historical harvest baseline for API predictive analysis.
                 </small>
               </div>
             </div>
@@ -1690,7 +1689,7 @@
               <input type="number" id="harvest-substrate-weight" class="form-control form-control-sm" step="1" min="0" placeholder="e.g. 4000 (4–5 bags)">
             </div>
 
-            <!-- Observed Temperature & Humidity for ML Model -->
+            <!-- Observed Temperature & Humidity for Predictive Forecast -->
             <div class="col-md-6">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <label for="harvest-temperature" class="form-label small mb-0">Batch Avg Temp (°C)</label>
@@ -1890,53 +1889,51 @@
   </div>
 </div>
 
-<!-- ── Machine Learning Prediction Model Metrics Modal ── -->
-<div class="modal fade" id="mlModelModal" tabindex="-1" aria-labelledby="mlModelModalLabel" aria-hidden="true">
+<!-- ── API Predictive Analysis & Weather Forecast Modal ── -->
+<div class="modal fade" id="apiForecastModal" tabindex="-1" aria-labelledby="apiForecastModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
     <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
       <div class="modal-header border-bottom border-secondary">
         <div>
-          <h5 class="modal-title fw-bold" id="mlModelModalLabel">
-            <i class="fas fa-brain me-2 text-success"></i>Machine Learning Growth & Harvest Model
+          <h5 class="modal-title fw-bold" id="apiForecastModalLabel">
+            <i class="fas fa-cloud-sun-rain me-2 text-success"></i>API Predictive Analysis &amp; Weather Forecast
           </h5>
-          <small class="text-muted">Thermal-Time Developmental Degree-Day Regression & Bayesian Ridge regularizer</small>
+          <small class="text-muted">Live Open-Meteo 7-Day Weather Forecast API + Chamber Sensors + Historical Harvest Analytics</small>
         </div>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4">
-        <!-- Model Architecture & Formula Overview -->
+        <!-- External Weather API Advisory Banner -->
         <div class="p-3 rounded border border-secondary border-opacity-25 bg-dark bg-opacity-25 mb-3">
-          <div class="d-flex justify-content-between align-items-center mb-2">
-            <span class="fw-semibold small text-info"><i class="fas fa-square-root-variable me-1"></i>Regression Formula</span>
-            <span class="badge bg-success-subtle text-success border border-success" id="modal-ml-status-badge">Trained Model Active</span>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <span class="fw-semibold small text-info"><i class="fas fa-satellite-dish me-1"></i><span id="modal-weather-provider">Open-Meteo Weather Forecast API</span></span>
+            <span class="badge bg-success-subtle text-success border border-success" id="modal-api-status-badge">Live API Synced</span>
           </div>
-          <div class="font-monospace small text-light p-2 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25 text-center">
-            &Ycirc;<sub>days</sub> = &beta;<sub>0</sub> + &beta;<sub>temp</sub> &times; (T<sub>avg</sub> - T<sub>opt</sub>) + &beta;<sub>hum</sub> &times; max(0, H<sub>min</sub> - H<sub>avg</sub>) + &beta;<sub>flush</sub> &times; (Flush - 1)
+          <div class="small text-light p-2 rounded bg-black bg-opacity-50 border border-secondary border-opacity-25" id="modal-weather-advisory">
+            Fetching 7-day ambient temperature and humidity forecast for chamber impact analysis...
           </div>
-          <p class="small text-muted mt-2 mb-0" style="font-size:0.75rem;">
-            Physiological base temperature threshold: <strong>10.0 °C</strong>. When temperatures deviate from optimal, cell division rate shifts non-linearly. L2 Regularization parameter (&lambda; = 0.5) applies Empirical Bayesian shrinkage against historical harvest batches.
-          </p>
+          <div id="modal-daily-weather-strip" class="d-flex flex-wrap gap-2 mt-2"></div>
         </div>
 
-        <!-- Real-Time Telemetry Impact Breakdown -->
+        <!-- Live Chamber & Weather Forecast Comparison -->
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <div class="card h-100 border border-secondary border-opacity-25 bg-dark bg-opacity-10 p-3">
-              <span class="fw-semibold small text-primary mb-2"><i class="fas fa-thermometer-half me-1"></i>Live Chamber Readings</span>
+              <span class="fw-semibold small text-primary mb-2"><i class="fas fa-thermometer-half me-1"></i>Live Chamber Climate Impact</span>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Observed Avg Temperature</span>
+                <span class="text-muted">Chamber Avg Temperature</span>
                 <span class="fw-semibold" id="modal-telemetry-temp">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Temperature Shift Effect</span>
+                <span class="text-muted">Temperature Schedule Shift</span>
                 <span class="fw-semibold" id="modal-telemetry-temp-adj">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Observed Avg Humidity</span>
+                <span class="text-muted">Chamber Avg Humidity</span>
                 <span class="fw-semibold" id="modal-telemetry-hum">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Humidity Lag Penalty</span>
+                <span class="text-muted">Humidity Schedule Effect</span>
                 <span class="fw-semibold" id="modal-telemetry-hum-adj">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
@@ -1948,59 +1945,71 @@
                 <span class="fw-semibold text-primary" id="modal-hum-efficiency">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1">
-                <span class="text-muted">Climate Efficiency Index</span>
+                <span class="text-muted">Overall Climate Score</span>
                 <span class="fw-semibold text-success" id="modal-env-efficiency">—</span>
               </div>
             </div>
           </div>
           <div class="col-md-6">
             <div class="card h-100 border border-secondary border-opacity-25 bg-dark bg-opacity-10 p-3">
-              <span class="fw-semibold small text-success mb-2"><i class="fas fa-gauge-high me-1"></i>Predictive Performance</span>
+              <span class="fw-semibold small text-success mb-2"><i class="fas fa-cloud-sun me-1"></i>7-Day Weather &amp; Forecast Summary</span>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Coefficient of Fit (R&sup2;)</span>
-                <span class="fw-semibold text-success" id="modal-model-r2">—</span>
+                <span class="text-muted">Current Outdoor Weather</span>
+                <span class="fw-semibold" id="modal-outdoor-current">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Mean Absolute Error (MAE)</span>
-                <span class="fw-semibold" id="modal-model-mae">—</span>
+                <span class="text-muted">7-Day Avg High / Low</span>
+                <span class="fw-semibold text-warning" id="modal-outdoor-7d-temp">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
-                <span class="text-muted">Training Harvest Batches</span>
-                <span class="fw-semibold" id="modal-model-samples">—</span>
+                <span class="text-muted">7-Day Outdoor Humidity</span>
+                <span class="fw-semibold text-info" id="modal-outdoor-7d-hum">—</span>
+              </div>
+              <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
+                <span class="text-muted">Forecast Accuracy Score</span>
+                <span class="fw-semibold text-success" id="modal-forecast-accuracy">—</span>
+              </div>
+              <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
+                <span class="text-muted">Harvest Window Margin</span>
+                <span class="fw-semibold" id="modal-forecast-margin">—</span>
+              </div>
+              <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
+                <span class="text-muted">Historical Harvest Batches</span>
+                <span class="fw-semibold" id="modal-forecast-batches">—</span>
               </div>
               <div class="d-flex justify-content-between small py-1">
-                <span class="text-muted">Growth Rate Velocity</span>
-                <span class="fw-semibold text-info" id="modal-model-velocity">—</span>
+                <span class="text-muted">Daily Growth Pace</span>
+                <span class="fw-semibold text-info" id="modal-forecast-velocity">—</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- Trained Model Coefficients Table -->
-        <span class="fw-semibold small text-light d-block mb-2"><i class="fas fa-table-columns me-1"></i>Trained Species Parameters</span>
+        <!-- Species Predictive Baseline Table -->
+        <span class="fw-semibold small text-light d-block mb-2"><i class="fas fa-table-columns me-1"></i>Species Predictive Harvest Baselines</span>
         <div class="table-responsive">
           <table class="table table-sm table-bordered text-center align-middle" style="font-size:0.75rem; border-color: rgba(255,255,255,0.1);">
             <thead class="table-dark">
               <tr>
-                <th>Species Profile</th>
-                <th>Base Days (&beta;<sub>0</sub>)</th>
-                <th>Temp Shift (&beta;<sub>temp</sub>)</th>
-                <th>Hum Lag (&beta;<sub>hum</sub>)</th>
-                <th>Flush Lag (&beta;<sub>flush</sub>)</th>
-                <th>Fit (R&sup2;)</th>
-                <th>Status</th>
+                <th>Mushroom Species</th>
+                <th>Avg Fruiting Days</th>
+                <th>Target Temp</th>
+                <th>Target Humidity</th>
+                <th>Avg Yield (BE%)</th>
+                <th>Accuracy</th>
+                <th>Data Source</th>
               </tr>
             </thead>
             <tbody id="modal-species-params-table">
               <tr>
-                <td colspan="7" class="text-muted py-2"><i class="fas fa-spinner fa-spin me-1"></i> Loading trained model parameters...</td>
+                <td colspan="7" class="text-muted py-2"><i class="fas fa-spinner fa-spin me-1"></i> Loading API predictive analysis...</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
       <div class="modal-footer border-top border-secondary">
-        <button type="button" class="btn btn-sm btn-outline-info" id="btn-refresh-ml-metrics"><i class="fas fa-arrows-rotate me-1"></i> Recalculate Model</button>
+        <button type="button" class="btn btn-sm btn-outline-info" id="btn-refresh-api-forecast"><i class="fas fa-arrows-rotate me-1"></i> Refresh API Forecast</button>
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
@@ -2132,7 +2141,7 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=42"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=43"></script>
 <script>
 (function() {
     // Purge any old Service Worker static caches (< v42) so updated JS/CSS is never blocked

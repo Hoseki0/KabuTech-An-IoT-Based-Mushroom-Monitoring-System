@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\HarvestLog;
 use App\Models\SensorData;
-use App\Services\MlHarvestPredictionModel;
 use App\Services\MushroomSpeciesCatalog;
+use App\Services\PredictiveAnalysisService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -55,7 +55,7 @@ class HarvestController extends Controller
                 $observedTemp = $log->temperature !== null ? round((float) $log->temperature, 1) : null;
                 $observedHum  = $log->humidity !== null ? round((float) $log->humidity, 1) : null;
 
-                // Climate status relative to best ML training baseline
+                // Climate status relative to optimal species target range
                 $climateStatus = 'optimal';
                 $climateNote   = 'Optimal';
                 if ($observedTemp !== null && ($observedTemp < $tempMin || $observedTemp > $tempMax)) {
@@ -161,12 +161,12 @@ class HarvestController extends Controller
             'harvested_at'           => isset($validated['harvested_at']) ? $validated['harvested_at'] : now(),
         ]);
 
-        // Retrain ML models with new empirical data points
-        MlHarvestPredictionModel::clearCache();
+        // Refresh predictive analysis cache with latest harvest record
+        PredictiveAnalysisService::clearCache();
 
         return response()->json([
             'success' => true,
-            'message' => 'Harvest entry logged successfully with environmental training data',
+            'message' => 'Harvest entry logged successfully and predictive forecast updated',
             'data'    => $log,
         ], 201);
     }
@@ -180,6 +180,7 @@ class HarvestController extends Controller
         }
 
         $log->delete();
+        PredictiveAnalysisService::clearCache();
 
         return response()->json(['success' => true, 'message' => 'Harvest entry removed']);
     }

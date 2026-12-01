@@ -7,13 +7,10 @@ use Carbon\Carbon;
 final class HarvestPredictionService
 {
     /**
-     * Predict harvest date and development timeline using the trained ML model.
+     * Predict harvest date and yield using the API Predictive Analysis Service
+     * (combining live Open-Meteo 7-day weather forecast, chamber sensor readings,
+     * and historical harvest batch records).
      *
-     * @param Carbon|null $fruitingStartedAt
-     * @param string $mushroomKey
-     * @param string|null $boxId
-     * @param int $flushNumber
-     * @param float|null $substrateWeightGrams
      * @return array<string, mixed>|null
      */
     public static function predict(
@@ -23,11 +20,7 @@ final class HarvestPredictionService
         int $flushNumber = 1,
         ?float $substrateWeightGrams = null
     ): ?array {
-        if ($fruitingStartedAt === null) {
-            return null;
-        }
-
-        return MlHarvestPredictionModel::predict(
+        return PredictiveAnalysisService::predict(
             $fruitingStartedAt,
             $mushroomKey,
             $boxId,

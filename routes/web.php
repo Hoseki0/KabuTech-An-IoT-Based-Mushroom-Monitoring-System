@@ -44,9 +44,10 @@ Route::middleware('auth.any')->group(function () {
     Route::get('/api/grow-settings', [GrowSettingsController::class, 'show']);
     Route::put('/api/grow-settings', [GrowSettingsController::class, 'update']);
 
-    // Machine Learning Prediction API
+    // Predictive Analysis & Weather Forecast API
     Route::get('/api/prediction/harvest',       [GrowSettingsController::class, 'getHarvestPrediction']);
-    Route::get('/api/prediction/model-metrics', [GrowSettingsController::class, 'getModelMetrics']);
+    Route::get('/api/prediction/analysis',      [GrowSettingsController::class, 'getPredictiveAnalysis']);
+    Route::get('/api/prediction/model-metrics', [GrowSettingsController::class, 'getPredictiveAnalysis']);
 
     // Harvest & Yield Tracking API
     Route::get('/api/harvest-logs',        [HarvestController::class, 'index']);

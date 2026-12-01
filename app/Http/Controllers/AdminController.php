@@ -6,8 +6,8 @@ use App\Models\Admin;
 use App\Models\HarvestLog;
 use App\Models\SensorData;
 use App\Models\User;
-use App\Services\MlHarvestPredictionModel;
 use App\Services\MushroomSpeciesCatalog;
+use App\Services\PredictiveAnalysisService;
 use Illuminate\Http\Request;
 
 class AdminController extends Controller
@@ -72,7 +72,7 @@ class AdminController extends Controller
             'harvested_at'           => now(),
         ]);
 
-        MlHarvestPredictionModel::clearCache();
+        PredictiveAnalysisService::clearCache();
 
         $speciesLabel = MushroomSpeciesCatalog::profile($validated['mushroom_type'])['label'] ?? 'Mushroom';
         return back()->with('status', "Added harvested {$speciesLabel} ({$weightGrams} g) to inventory.");
@@ -84,7 +84,7 @@ class AdminController extends Controller
         $log = HarvestLog::find($id);
         if ($log) {
             $log->delete();
-            MlHarvestPredictionModel::clearCache();
+            PredictiveAnalysisService::clearCache();
         }
 
         return back()->with('status', 'Harvested mushroom entry removed from inventory.');
