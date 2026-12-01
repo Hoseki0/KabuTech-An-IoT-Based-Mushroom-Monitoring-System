@@ -49,9 +49,9 @@ const char *WIFI_SSID     = "Deans_Office_5G_EXT";
 const char *WIFI_PASSWORD = "D3@ns0ffice.5G@2026";
 
 static char BASE_URL[128] =
-    "https://place-backgrounds-herbs-continually.trycloudflare.com";
+    "https://kabutech-one.vercel.app";
 static const char *FALLBACK_LAN_URLS[] = {
-    "https://place-backgrounds-herbs-continually.trycloudflare.com",
+    "https://kabutech-one.vercel.app",
     "http://192.168.0.142:8000",
     "http://192.168.0.141:8000",
     "http://10.198.153.23:8000",
@@ -84,9 +84,9 @@ const char *PING_URL = "/api/ping";
 // Hysteresis: light turns ON below temp_min, OFF once temp >= temp_min + this
 const float HEAT_LIGHT_HYSTERESIS_C = 1.0f;
 
-// Send sensor reading every 5 seconds, and poll manual relay commands every 2 seconds over HTTPS tunnel
+// Send sensor reading every 5 seconds, and poll manual relay commands every 3 seconds (fits Vercel Free Hobby limits 24/7)
 const uint32_t UPDATE_INTERVAL_MS = 5000;
-const uint32_t CONTROL_POLL_INTERVAL_MS = 2000;
+const uint32_t CONTROL_POLL_INTERVAL_MS = 3000;
 static uint32_t lastControlPollTick = 0;
 
 // BOOT button – hold ~3 s on power-up to erase saved Wi-Fi
