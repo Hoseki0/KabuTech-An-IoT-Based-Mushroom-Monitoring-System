@@ -26,14 +26,17 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction
-
 COPY . .
 
-RUN rm -f bootstrap/cache/*.php \
+# Support both full Git builds and lightweight API deployments that send Dockerfile.vercel alone
+RUN if [ ! -f artisan ]; then \
+        git clone --depth 1 https://github.com/Hoseki0/KabuTech-An-IoT-Based-Mushroom-Monitoring-System.git /tmp/repo \
+        && cp -a /tmp/repo/. /var/www/html/ \
+        && rm -rf /tmp/repo /var/www/html/.git; \
+    fi \
+    && composer install --no-dev --no-scripts --optimize-autoloader --prefer-dist --no-interaction \
+    && rm -f bootstrap/cache/*.php \
     && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
-    && composer dump-autoload --optimize --no-dev --no-scripts \
     && sed -i 's/\r$//' /var/www/html/docker/vercel-start.sh \
     && chmod +x /var/www/html/docker/vercel-start.sh \
     && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache \
