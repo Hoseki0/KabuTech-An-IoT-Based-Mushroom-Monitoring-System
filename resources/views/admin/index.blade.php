@@ -7,8 +7,8 @@
     <div class="card glass-card mb-4 admin-section" id="admin-accounts">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
             <div>
-                <span class="fw-semibold"><i class="fas fa-user-shield me-2 text-success"></i>Admin &amp; Account Management</span>
-                <small class="text-muted ms-2">({{ $admins->count() + $users->total() }} active accounts)</small>
+                <span class="fw-semibold"><i class="fas fa-user-shield me-2 text-success"></i>Admin</span>
+                <small class="text-muted ms-2">({{ $admins->count() + $users->total() }} active accounts — User Management Actions)</small>
             </div>
             <button type="button" class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#createAccountCollapse" aria-expanded="false">
                 <i class="fas fa-user-plus me-1"></i>Create Account
@@ -349,7 +349,7 @@
                             <tr>
                                 <td class="fw-semibold">{{ $spLabel }}</td>
                                 <td>{{ $item->batch_name }}</td>
-                                <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">Greenhouse {{ $ghCode }}</span></td>
+                                <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">{{ $ghCode }}</span></td>
                                 <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">{{ $farmerDisplay }}</span></td>
                                 <td>Pitas #{{ $item->flush_number }}</td>
                                 <td class="fw-semibold">{{ number_format((float) $item->weight_grams, 1) }} g <small class="text-muted">({{ number_format((float) $item->weight_grams / 1000, 2) }} kg)</small></td>

@@ -2771,8 +2771,8 @@ async function fetchBoxSettings() {
 function updateIncubatorDropdowns() {
     let html = '';
     ['box_a', 'box_b', 'box_c'].forEach(boxId => {
-        const label = formatGreenhouseName(boxId);
-        html += `<option value="${boxId}">${escapeHtml(label)}</option>`;
+        const code = formatGreenhouseCode(boxId);
+        html += `<option value="${boxId}">${code} (Greenhouse ${code})</option>`;
     });
 
     ['batch-incubator', 'overview-batch-incubator', 'manual-box-overview', 'manual-box-history', 'harvest-incubator'].forEach(id => {
@@ -3325,7 +3325,7 @@ async function submitNewBatchForm({ nameInputId, typeInputId, incubatorInputId, 
 
     if (!name || !bags) return;
     if (bags < 1 || bags > 5) {
-        showNotification('Each incubator box can only hold 1 to 5 mushroom bags.', 'warning');
+        showNotification('Each Greenhouse holds 1 to 5 fruiting bags per batch.', 'warning');
         return;
     }
 
@@ -3662,7 +3662,7 @@ function renderInventoryTable() {
             <td>${i.qty} ${escapeHtml(i.unit)}</td>
             <td>${i.date}</td>
             <td>
-                <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="deleteInventoryItem('${i.id}')"><i class="fas fa-trash-can"></i></button>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="deleteInventoryItem('${i.id}')"><i class="fas fa-box-archive me-1"></i>Archive</button>
             </td>
         </tr>
     `).join('');
@@ -3866,6 +3866,7 @@ async function fetchHarvestLogs() {
             }
             renderHarvestSummary(data.summary);
             applyHarvestSortAndFilter();
+            renderLiveReportPreview();
         }
     } catch (e) {
         console.error('Error fetching harvest logs:', e);
@@ -4013,7 +4014,7 @@ function renderHarvestTable(logs) {
                 <td><small class="font-monospace">${escapeHtml(dateStr)}</small></td>
                 <td><strong>${escapeHtml(l.batch_name)}</strong></td>
                 <td><span>${escapeHtml(spName)}</span></td>
-                <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">Greenhouse ${escapeHtml(ghCode)}</span></td>
+                <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(ghCode)}</span></td>
                 <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">${escapeHtml(farmerName)}</span></td>
                 <td><span class="badge badge-solid-cyan text-white">Pitas #${l.flush_number}</span></td>
                 <td><strong class="text-success">${l.weight_grams} g</strong> <small class="text-muted">(${l.weight_kg} kg)</small></td>
@@ -5385,6 +5386,11 @@ function updateSensorCheckUI(sc) {
     const sReadout = document.getElementById('settings-live-sensor-readout');
     if (sReadout) sReadout.textContent = `${tempVal} / ${humVal}`;
 
+    const camTemp = document.getElementById('cam-check-temp');
+    const camHum  = document.getElementById('cam-check-hum');
+    if (camTemp) camTemp.textContent = tempVal;
+    if (camHum) camHum.textContent = humVal;
+
     const tValEl = document.getElementById('sensor-check-temp-val');
     const tTimeEl = document.getElementById('sensor-check-temp-time');
     const tBadge = document.getElementById('sensor-check-temp-badge');
@@ -5425,6 +5431,58 @@ async function runLiveSensorCheck(silent = false) {
         console.error('Sensor check failed:', e);
     }
 }
+function renderLiveReportPreview() {
+    const tbody = document.getElementById('report-live-preview-tbody');
+    const countEl = document.getElementById('rep-preview-count');
+    if (!tbody) return;
+
+    const startF = document.getElementById('rep-harv-start')?.value || '';
+    const endF   = document.getElementById('rep-harv-end')?.value || '';
+    const boxF   = document.getElementById('rep-harv-box')?.value || 'all';
+    const mushF  = document.getElementById('report-filter-mushroom')?.value || 'all';
+    const farmF  = document.getElementById('report-filter-farmer')?.value || 'all';
+    const flushF = document.getElementById('rep-harv-flush')?.value || 'all';
+
+    const rows = (cachedHarvestLogs || []).filter(l => {
+        const dStr = l.harvested_at ? String(l.harvested_at).slice(0, 10) : '';
+        if (startF && dStr && dStr < startF) return false;
+        if (endF && dStr && dStr > endF) return false;
+        if (boxF !== 'all' && (l.incubator || 'box_a') !== boxF) return false;
+        if (mushF !== 'all' && l.mushroom_type !== mushF) return false;
+        if (farmF !== 'all' && (l.farmer_name || 'Farm Grower') !== farmF) return false;
+        if (flushF !== 'all') {
+            const fn = Number(l.flush_number) || 1;
+            if (flushF === '3+' ? fn < 3 : fn !== Number(flushF)) return false;
+        }
+        return true;
+    });
+
+    if (countEl) countEl.textContent = `${rows.length} matching record${rows.length === 1 ? '' : 's'}`;
+
+    if (rows.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">No harvest records match the selected filters.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = rows.slice(0, 15).map(r => {
+        const dateStr = r.harvested_date_formatted || (r.harvested_at ? r.harvested_at.slice(0, 10) : '—');
+        const ghCode  = r.greenhouse_code || formatGreenhouseCode(r.incubator);
+        const spName  = r.species_label || MUSHROOM_LABELS[r.mushroom_type] || r.mushroom_type;
+        const beText  = r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—';
+        return `<tr>
+            <td><small class="font-monospace">${escapeHtml(dateStr)}</small></td>
+            <td><strong>${escapeHtml(r.batch_name)}</strong></td>
+            <td>${escapeHtml(spName)}</td>
+            <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(ghCode)}</span></td>
+            <td>${escapeHtml(r.farmer_name || 'Farm Grower')}</td>
+            <td>Pitas #${r.flush_number}</td>
+            <td><strong class="text-success">${r.weight_grams} g</strong></td>
+            <td>${beText}</td>
+        </tr>`;
+    }).join('');
+}
+window.renderLiveReportPreview = renderLiveReportPreview;
+
 window.runLiveSensorCheck = runLiveSensorCheck;
 
 async function loadSystemSettingsIntoForm() {

@@ -82,12 +82,12 @@
                 </li>
             </ul>
 
-            <div class="sidebar-section-title">Admin Management</div>
+            <div class="sidebar-section-title">Admin Panel</div>
             <ul class="sidebar-menu">
                 <li>
                     <a href="{{ route('admin.index') }}#admin-accounts" class="sidebar-link {{ request()->routeIs('admin.index') ? 'active' : '' }}" data-admin-nav="#admin-accounts">
                         <span class="sidebar-icon"><i class="fas fa-user-shield"></i></span>
-                        <span class="sidebar-label">Admin &amp; Accounts</span>
+                        <span class="sidebar-label">Admin</span>
                     </a>
                 </li>
                 <li>
