@@ -1,6 +1,6 @@
 @echo off
 title KABUTECH — MySQL Option B (migrate)
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 echo.
 echo 1) Open XAMPP Control Panel and START **MySQL**.
@@ -8,7 +8,7 @@ echo 2) Then press any key here to create DB `kabutech_iot` and run migrations.
 echo.
 pause >nul
 
-set MYSQL=%~dp0..\..\mysql\bin\mysql.exe
+set MYSQL=%~dp0..\..\..\mysql\bin\mysql.exe
 if not exist "%MYSQL%" set MYSQL=C:\xampp\mysql\bin\mysql.exe
 if not exist "%MYSQL%" (
   echo Could not find mysql.exe. Edit this script with your XAMPP MySQL path.

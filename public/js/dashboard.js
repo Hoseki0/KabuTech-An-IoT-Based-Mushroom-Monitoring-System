@@ -229,13 +229,6 @@ function showSection(section) {
         if (incubator) incubator.classList.remove('d-none');
         renderIncubatorTab();
     } else if (section === 'exports') {
-        if (!window.KABUTECH_IS_ADMIN) {
-            if (overview) overview.classList.remove('d-none');
-            if (typeof showNotification === 'function') {
-                showNotification('Administrator access is required to view Export & Analytics.', 'warning');
-            }
-            return;
-        }
         if (exportsSec) exportsSec.classList.remove('d-none');
         loadCorrelationAnalytics();
     } else if (section === 'diagnostics') {
@@ -407,8 +400,8 @@ function updateMistingModeText() {
         return;
     }
 
-    const profileLabel = mistingProfile === 'incubation' ? 'incubation' : 'fruiting';
-    el.textContent = `Auto (${profileLabel}) — ESP32 maintains targets`;
+    const profileLabel = mistingProfile === 'incubation' ? 'Incubation' : 'Fruiting';
+    el.textContent = `Automatic (${profileLabel}) — keeps ideal humidity`;
 }
 
 // Fetch sensor data history (supports Reading Source separation + Date/Box filters)
@@ -494,7 +487,7 @@ function setSensorSourceFilter(source) {
     if (summaryEl) {
         summaryEl.textContent = sensorSourceFilter === 'manual'
             ? 'Showing Manual Readings only'
-            : (sensorSourceFilter === 'auto' ? 'Showing Automatic (IoT Sensor) Readings only' : 'Showing All Readings (Automatic + Manual)');
+            : (sensorSourceFilter === 'auto' ? 'Showing Automatic Readings only' : 'Showing All Readings');
     }
     fetchHistory();
 }
@@ -1133,8 +1126,8 @@ function updateHistoryTable(history) {
 
     if (!Array.isArray(history) || history.length === 0) {
         const emptyLabel = sensorSourceFilter === 'manual'
-            ? 'No manual readings logged yet. Click "Log Manual Reading" above to record an inspection.'
-            : 'No sensor readings matching your current filter.';
+            ? 'No Manual Entry records yet. Click <strong>"Log Manual Entry"</strong> above to record a temperature &amp; humidity inspection.'
+            : 'No sensor readings match your current filter. <button type="button" class="btn btn-sm btn-outline-light py-0 px-2 ms-2" onclick="resetSensorFilters()">Reset Filters</button>';
         const emptyMsg = `<tr><td colspan="5" class="text-center text-muted py-3">${emptyLabel}</td></tr>`;
         if (tbody) tbody.innerHTML = emptyMsg;
         if (dashTbody) dashTbody.innerHTML = emptyMsg;
@@ -1171,7 +1164,7 @@ function updateHistoryTable(history) {
         const hum  = humNum !== null ? humNum.toFixed(1) : '--';
         const isAvg = item.interval && item.interval !== 'raw';
         const sampleBadge = isAvg && item.sample_count
-            ? ` <span class="badge bg-secondary bg-opacity-25 text-muted ms-1" style="font-size:0.68rem;">${item.sample_count} readings avg</span>`
+            ? ` <span class="badge bg-secondary text-white ms-1" style="font-size:0.68rem;">${item.sample_count} readings avg</span>`
             : '';
 
         const dateOpts = { month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' };
@@ -1179,31 +1172,31 @@ function updateHistoryTable(history) {
             ? escapeHtml(item.period_label)
             : (item.recorded_at ? new Date(item.recorded_at).toLocaleString([], dateOpts) : '');
 
-        // Clear Reading Source Identification Badge (Automatic IoT vs Manual Entry)
+        // High-Contrast White Text Source Identification Badge (Automatic IoT vs Manual Entry)
         const isManualEntry = item.reading_type === 'manual' || item.misting_reason === 'manual_entry';
         const isMixedEntry  = item.reading_type === 'mixed';
         let sourceBadge = '';
         if (isManualEntry) {
-            sourceBadge = '<span class="badge bg-warning bg-opacity-25 border border-warning border-opacity-50" style="font-size:0.71rem; color:#fef3c7 !important;"><i class="fas fa-pen-to-square me-1"></i>Manual Entry</span>';
+            sourceBadge = '<span class="badge source-badge-manual text-white" style="font-size:0.73rem; color:#ffffff !important;"><i class="fas fa-pen-to-square me-1"></i>Manual Entry</span>';
         } else if (isMixedEntry) {
-            sourceBadge = `<span class="badge bg-primary bg-opacity-25 border border-primary border-opacity-50" style="font-size:0.71rem; color:#e0f2fe !important;"><i class="fas fa-layer-group me-1"></i>Auto + Manual (${item.manual_count || 1})</span>`;
+            sourceBadge = `<span class="badge source-badge-mixed text-white" style="font-size:0.73rem; color:#ffffff !important;"><i class="fas fa-layer-group me-1"></i>Auto + Manual (${item.manual_count || 1})</span>`;
         } else {
-            sourceBadge = '<span class="badge bg-info bg-opacity-20 border border-info border-opacity-25" style="font-size:0.71rem; color:#e0f2fe !important;"><i class="fas fa-microchip me-1"></i>Automatic (IoT)</span>';
+            sourceBadge = '<span class="badge source-badge-auto text-white" style="font-size:0.73rem; color:#ffffff !important;"><i class="fas fa-clock me-1"></i>Automatic</span>';
         }
 
-        // Simplified climate status badge (warm white text for high contrast)
-        let targetStatus = '<span class="badge bg-secondary" style="font-size:0.72rem; color:#faf5eb !important;">--</span>';
+        // High-contrast climate status badge (crisp white text)
+        let targetStatus = '<span class="badge bg-secondary text-white" style="font-size:0.73rem; color:#ffffff !important;">--</span>';
         if (tempNum !== null && humNum !== null) {
             if (tempNum >= optTempMin && tempNum <= optTempMax && humNum >= optHumMin && humNum <= optHumMax) {
-                targetStatus = '<span class="badge bg-success bg-opacity-25 border border-success border-opacity-25" style="font-size:0.72rem; color:#faf5eb !important;"><i class="fas fa-check-circle me-1"></i>Optimal</span>';
+                targetStatus = '<span class="badge badge-solid-emerald text-white" style="font-size:0.73rem; color:#ffffff !important;"><i class="fas fa-check-circle me-1"></i>Optimal</span>';
             } else if (tempNum > optTempMax) {
-                targetStatus = `<span class="badge bg-danger bg-opacity-25 border border-danger border-opacity-25" style="font-size:0.72rem; color:#faf5eb !important;">Warm (${temp}°C)</span>`;
+                targetStatus = `<span class="badge bg-danger text-white" style="font-size:0.73rem; color:#ffffff !important;">Warm (${temp}°C)</span>`;
             } else if (tempNum < optTempMin) {
-                targetStatus = `<span class="badge bg-info bg-opacity-25 border border-info border-opacity-25" style="font-size:0.72rem; color:#faf5eb !important;">Cool (${temp}°C)</span>`;
+                targetStatus = `<span class="badge badge-solid-cyan text-white" style="font-size:0.73rem; color:#ffffff !important;">Cool (${temp}°C)</span>`;
             } else if (humNum < optHumMin) {
-                targetStatus = `<span class="badge bg-warning bg-opacity-25 border border-warning border-opacity-25" style="font-size:0.72rem; color:#faf5eb !important;">Low Hum (${hum}%)</span>`;
+                targetStatus = `<span class="badge badge-solid-amber text-white" style="font-size:0.73rem; color:#ffffff !important;">Low Hum (${hum}%)</span>`;
             } else {
-                targetStatus = '<span class="badge bg-success bg-opacity-15 border border-success border-opacity-25" style="font-size:0.72rem; color:#faf5eb !important;">Normal</span>';
+                targetStatus = '<span class="badge badge-solid-emerald text-white" style="font-size:0.73rem; color:#ffffff !important;">Normal</span>';
             }
         }
 
@@ -1346,7 +1339,7 @@ function updateMistingDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
                 buttonElement.className = 'control-btn auto-standby';
-                buttonElement.title = 'ESP32 monitors humidity. Click Manual to toggle pump directly.';
+                buttonElement.title = 'Maintains ideal humidity automatically. Switch to Manual to turn ON or OFF.';
             }
         }
     } else {
@@ -1521,16 +1514,16 @@ window.toggleMisting = toggleMisting;
 window.updateMistingDisplay = updateMistingDisplay;
 window.updateMistingModeButtons = updateMistingModeButtons;
 
-// ── Separate Fan (IN2 / GPIO 23) Controls ──
+// ── Ventilation Fan Controls ──
 function updateFanModeText() {
     const el = document.getElementById('fan-auto-status');
     if (!el) return;
 
     if (fanMode === 'manual') {
-        el.textContent = 'Manual mode — use Turn ON/OFF above';
+        el.textContent = 'Manual control — use Turn ON / OFF above';
         return;
     }
-    el.textContent = 'Auto FAE — 2 min every 15 min & dehumidify';
+    el.textContent = 'Automatic — circulates fresh air regularly';
 }
 
 function updateFanDisplay(status) {
@@ -1548,7 +1541,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-fan fa-spin me-2"></i>Auto Running';
                 buttonElement.className = 'control-btn auto-spraying pulse';
-                buttonElement.title = 'Separate Fan (IN2 / GPIO 23) is currently running under Auto mode';
+                buttonElement.title = 'Ventilation Fan is running automatically';
             }
         } else {
             if (statusElement) statusElement.textContent = 'AUTO';
@@ -1559,7 +1552,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
                 buttonElement.className = 'control-btn auto-standby';
-                buttonElement.title = 'ESP32 manages Fresh Air Exchange on IN2 (GPIO 23). Click Manual to toggle directly.';
+                buttonElement.title = 'Circulates fresh air automatically. Switch to Manual to turn ON or OFF.';
             }
         }
     } else {
@@ -1572,7 +1565,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
                 buttonElement.className = 'control-btn off';
-                buttonElement.title = 'Click to turn Separate Fan (IN2) OFF';
+                buttonElement.title = 'Click to turn Ventilation Fan OFF';
             }
         } else {
             if (statusElement) statusElement.textContent = 'OFF';
@@ -1583,7 +1576,7 @@ function updateFanDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
                 buttonElement.className = 'control-btn';
-                buttonElement.title = 'Click to turn Separate Fan (IN2) ON';
+                buttonElement.title = 'Click to turn Ventilation Fan ON';
             }
         }
     }
@@ -1646,7 +1639,7 @@ async function setFanMode(mode) {
         const result = await response.json();
 
         if (response.ok && result.success) {
-            showNotification(result.message || `Separate Fan mode switched to ${mode.toUpperCase()}`, 'success');
+            showNotification(result.message || `Ventilation Fan switched to ${mode.toUpperCase()} mode`, 'success');
         } else {
             throw new Error(result.message || 'Failed to switch fan mode');
         }
@@ -1690,7 +1683,7 @@ async function toggleFan() {
 
         if (response.ok && result.success) {
             showNotification(
-                newStatus ? 'Separate Fan (IN2) turned ON (Manual mode)' : 'Separate Fan (IN2) turned OFF',
+                newStatus ? 'Ventilation Fan turned ON' : 'Ventilation Fan turned OFF',
                 'success'
             );
         } else {
@@ -1711,16 +1704,16 @@ window.toggleFan = toggleFan;
 window.updateFanDisplay = updateFanDisplay;
 window.updateFanModeButtons = updateFanModeButtons;
 
-// ── Peltier Cooler (IN3 / GPIO 18) Independent Controls ──
+// ── Cooling System Independent Controls ──
 function updateCoolerModeText() {
     const el = document.getElementById('cooler-auto-status');
     if (!el) return;
 
     if (coolerMode === 'manual') {
-        el.textContent = 'Manual mode — use Turn ON/OFF above';
+        el.textContent = 'Manual control — use Turn ON / OFF above';
         return;
     }
-    el.textContent = 'Auto cooling — ON above target temp, OFF once cooled';
+    el.textContent = 'Automatic — cools chamber when warm';
 }
 
 function updateCoolerDisplay(status) {
@@ -1738,7 +1731,7 @@ function updateCoolerDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-snowflake fa-spin me-2"></i>Auto Cooling';
                 buttonElement.className = 'control-btn auto-spraying pulse';
-                buttonElement.title = 'Peltier Cooler (IN3 / GPIO 18) is currently cooling under Auto mode';
+                buttonElement.title = 'Cooling System is running automatically';
             }
         } else {
             if (statusElement) statusElement.textContent = 'AUTO';
@@ -1749,7 +1742,7 @@ function updateCoolerDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
                 buttonElement.className = 'control-btn auto-standby';
-                buttonElement.title = 'ESP32 turns ON Peltier Cooler (IN3 / GPIO 18) above target temp and OFF once cooled.';
+                buttonElement.title = 'Cools the chamber automatically when warm. Switch to Manual to turn ON or OFF.';
             }
         }
     } else {
@@ -1762,7 +1755,7 @@ function updateCoolerDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
                 buttonElement.className = 'control-btn off';
-                buttonElement.title = 'Click to turn Peltier Cooler (IN3) OFF';
+                buttonElement.title = 'Click to turn Cooling System OFF';
             }
         } else {
             if (statusElement) statusElement.textContent = 'OFF';
@@ -1773,7 +1766,7 @@ function updateCoolerDisplay(status) {
             if (buttonElement) {
                 buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
                 buttonElement.className = 'control-btn';
-                buttonElement.title = 'Click to turn Peltier Cooler (IN3) ON';
+                buttonElement.title = 'Click to turn Cooling System ON';
             }
         }
     }
@@ -1836,7 +1829,7 @@ async function setCoolerMode(mode) {
         const result = await response.json();
 
         if (response.ok && result.success) {
-            showNotification(result.message || `Peltier Cooler mode switched to ${mode.toUpperCase()}`, 'success');
+            showNotification(result.message || `Cooling System switched to ${mode.toUpperCase()} mode`, 'success');
         } else {
             throw new Error(result.message || 'Failed to switch cooler mode');
         }
@@ -1846,7 +1839,7 @@ async function setCoolerMode(mode) {
         coolerMode = prevMode;
         coolerSystemStatus = prevStatus;
         updateCoolerDisplay(coolerSystemStatus);
-        showNotification('Failed to change Peltier Cooler mode. Please try again.', 'error');
+        showNotification('Failed to change Cooling System mode. Please try again.', 'error');
     }
 }
 
@@ -1880,11 +1873,11 @@ async function toggleCooler() {
 
         if (response.ok && result.success) {
             showNotification(
-                newStatus ? 'Peltier Cooler (IN3) turned ON (Manual mode)' : 'Peltier Cooler (IN3) turned OFF',
+                newStatus ? 'Cooling System turned ON' : 'Cooling System turned OFF',
                 'success'
             );
         } else {
-            throw new Error(result.message || 'Failed to control Peltier Cooler');
+            throw new Error(result.message || 'Failed to control Cooling System');
         }
     } catch (error) {
         if (error.name === 'AbortError') return;
@@ -1892,7 +1885,7 @@ async function toggleCooler() {
         coolerMode = prevMode;
         coolerSystemStatus = prevStatus;
         updateCoolerDisplay(prevStatus);
-        showNotification('Failed to control Peltier Cooler. Please try again.', 'error');
+        showNotification('Failed to control Cooling System. Please try again.', 'error');
     }
 }
 
@@ -1901,34 +1894,9 @@ window.toggleCooler = toggleCooler;
 window.updateCoolerDisplay = updateCoolerDisplay;
 window.updateCoolerModeButtons = updateCoolerModeButtons;
 
-// Update connection status indicator
-function updateConnectionStatus(connected) {
-    const liveStatus = document.getElementById('live-status');
-
-    // Update both desktop and mobile wifi indicators
-    [{ elId: 'connection-status', iconId: 'connection-icon' }, { elId: 'connection-status-mobile', iconId: null }].forEach(({ elId, iconId }) => {
-        const el = document.getElementById(elId);
-        if (!el) return;
-        if (connected) {
-            el.className = 'connection-status connected';
-            el.title = 'Connected';
-        } else {
-            el.className = 'connection-status disconnected pulse';
-            el.title = 'Disconnected';
-        }
-        if (iconId) {
-            const icon = document.getElementById(iconId);
-            if (icon) icon.className = connected ? 'fas fa-wifi' : 'fas fa-wifi-slash';
-        } else {
-            const icon = el.querySelector('i');
-            if (icon) icon.className = connected ? 'fas fa-wifi' : 'fas fa-wifi-slash';
-        }
-    });
-
-    if (liveStatus) {
-        liveStatus.textContent = connected ? 'Live' : 'Offline';
-        liveStatus.style.color = connected ? '#22c55e' : '#dc2626';
-    }
+// Keep status helper smooth without technical connection/offline indicators
+function updateConnectionStatus(_connected) {
+    // Simplified UI: connection badges removed per user preference
 }
 
 // Format update time
@@ -2801,10 +2769,8 @@ function renderIncubatorBoxCards() {
         const humDisplay = hum != null ? hum.toFixed(0) + ' % RH' : '--';
 
         const sourceTag = connected
-            ? `<span class="inc-box-live-tag"><span class="inc-box-live-dot"></span>Live</span>`
-            : `<span class="inc-box-live-tag" style="color:#ffc107;border-color:rgba(255,193,7,0.3);background:rgba(255,193,7,0.08);">
-                 <i class="fas fa-circle-exclamation" style="font-size:0.55rem;"></i>&nbsp;No Signal
-               </span>`;
+            ? `<span class="inc-box-live-tag"><span class="inc-box-live-dot"></span>Active</span>`
+            : `<span class="inc-box-live-tag" style="color:#e2e8f0;border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);">Standby</span>`;
 
         const selectedClass = (boxId === selectedIncubatorId) ? 'selected' : '';
         const staggerDelay = idx * 0.08;
@@ -2835,7 +2801,7 @@ function renderIncubatorBoxCards() {
             </div>
 
             <div class="mb-2">
-                <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-30" style="font-size:0.68rem;">
+                <span class="badge badge-solid-emerald text-white" style="font-size:0.72rem; color:#ffffff !important;">
                     <i class="fas fa-seedling me-1"></i>${escapeHtml(speciesLabel)}
                 </span>
             </div>
@@ -3344,6 +3310,22 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function fillManualSensorFromLive(scope) {
+    const tempId = scope === 'history' ? 'manual-temp-history' : 'manual-temp-overview';
+    const humId  = scope === 'history' ? 'manual-hum-history' : 'manual-hum-overview';
+    const tempInput = document.getElementById(tempId);
+    const humInput  = document.getElementById(humId);
+
+    if (latestSensorData && latestSensorData.temperature != null && latestSensorData.humidity != null) {
+        if (tempInput) tempInput.value = parseFloat(latestSensorData.temperature).toFixed(1);
+        if (humInput)  humInput.value  = parseFloat(latestSensorData.humidity).toFixed(1);
+        showNotification('Pre-filled with current live sensor reading — adjust if needed and click Save Reading.', 'info');
+    } else {
+        showNotification('Live sensor reading is not available yet — enter your thermometer/hygrometer reading directly.', 'warning');
+    }
+}
+window.fillManualSensorFromLive = fillManualSensorFromLive;
+
 async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, formEl, collapseId }) {
     const tempVal = parseFloat(document.getElementById(tempInputId)?.value);
     const humVal  = parseFloat(document.getElementById(humInputId)?.value);
@@ -3599,10 +3581,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Data Export & Reporting Center + Contextual Table Exports ──
 function openExportReport(reportType, format) {
-    if (!window.KABUTECH_IS_ADMIN) {
-        showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
-        return;
-    }
     const isSensor = reportType === 'sensor';
     const form = document.getElementById(isSensor ? 'exportSensorDataForm' : 'exportHarvestLogsForm');
     const baseEndpoint = isSensor ? `${API_BASE_URL}/export/sensor-data` : `${API_BASE_URL}/export/harvest-logs`;
@@ -3634,10 +3612,6 @@ window.openExportReport = openExportReport;
 
 // Contextual Export triggered directly next to Sensor Log, Harvest Log, or Analytics Table
 function openContextualExport(reportType, format) {
-    if (!window.KABUTECH_IS_ADMIN) {
-        showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
-        return;
-    }
     const isSensor = reportType === 'sensor';
     const baseEndpoint = isSensor ? `${API_BASE_URL}/export/sensor-data` : `${API_BASE_URL}/export/harvest-logs`;
     const suffix = format === 'pdf' ? '/pdf' : (format === 'excel' ? '/excel' : '');
@@ -3854,16 +3828,16 @@ function renderHarvestTable(logs) {
     tbody.innerHTML = logs.map(l => {
         const dateStr = l.harvested_date_formatted || (l.harvested_at ? l.harvested_at.split('T')[0] : 'Today');
         const beBadge = l.biological_efficiency != null 
-            ? `<span class="badge bg-warning text-dark">${l.biological_efficiency}%</span>` 
+            ? `<span class="badge badge-solid-amber text-white">${l.biological_efficiency}%</span>` 
             : `<span class="text-muted small">N/A</span>`;
 
         let climateCell = '';
         if (l.temperature != null && l.humidity != null) {
             let statusBadge = '';
             if (l.climate_status === 'optimal') {
-                statusBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle ms-1" title="Recorded batch climate is within optimal ML training band"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
+                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded batch climate is within optimal ML training band"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
             } else if (l.climate_status === 'suboptimal') {
-                statusBadge = `<span class="badge bg-warning-subtle text-warning border border-warning-subtle ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Sub-optimal</span>`;
+                statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Sub-optimal</span>`;
             }
 
             const tempTargetStr = l.best_temp_label || '20–24°C';
@@ -3875,8 +3849,8 @@ function renderHarvestTable(logs) {
                         <span class="fw-bold" style="color: #f1f5f9;"><span style="color: #f87171;">${Number(l.temperature).toFixed(1)}°C</span> &bull; <span style="color: #38bdf8;">${Number(l.humidity).toFixed(1)}% RH</span></span>
                         ${statusBadge}
                     </div>
-                    <div style="font-size: 0.72rem; color: #94a3b8;">
-                        <i class="fas fa-bullseye me-1 text-primary"></i>Target: <strong class="text-warning">${escapeHtml(tempTargetStr)}</strong>, <strong class="text-info">${escapeHtml(humTargetStr)}</strong>
+                    <div style="font-size: 0.72rem; color: #cbd5e1;">
+                        <i class="fas fa-bullseye me-1 text-info"></i>Target: <strong class="text-warning">${escapeHtml(tempTargetStr)}</strong>, <strong class="text-info">${escapeHtml(humTargetStr)}</strong>
                     </div>
                 </div>
             `;
@@ -3884,18 +3858,18 @@ function renderHarvestTable(logs) {
             const tempTargetStr = l.best_temp_label || '20–24°C';
             climateCell = `
                 <div class="d-flex flex-column">
-                    <span class="small" style="color: #94a3b8;"><i class="fas fa-circle-question me-1"></i>Unrecorded</span>
-                    <span style="font-size: 0.72rem; color: #94a3b8;"><i class="fas fa-bullseye me-1 text-primary"></i>Target: ${escapeHtml(tempTargetStr)}</span>
+                    <span class="small" style="color: #cbd5e1;"><i class="fas fa-circle-question me-1"></i>Unrecorded</span>
+                    <span style="font-size: 0.72rem; color: #cbd5e1;"><i class="fas fa-bullseye me-1 text-info"></i>Target: ${escapeHtml(tempTargetStr)}</span>
                 </div>
             `;
         }
 
         return `
             <tr>
-                <td><small class="font-monospace" style="color:#cbd5e1;">${escapeHtml(dateStr)}</small></td>
+                <td><small class="font-monospace" style="color:#e2e8f0;">${escapeHtml(dateStr)}</small></td>
                 <td><strong style="color:#ffffff;">${escapeHtml(l.batch_name)}</strong></td>
-                <td><span style="color:#e2e8f0;">${escapeHtml(speciesNames[l.mushroom_type] || l.mushroom_type)}</span></td>
-                <td><span class="badge bg-info text-dark">Flush #${l.flush_number}</span></td>
+                <td><span style="color:#f1f5f9;">${escapeHtml(speciesNames[l.mushroom_type] || l.mushroom_type)}</span></td>
+                <td><span class="badge badge-solid-cyan text-white">Flush #${l.flush_number}</span></td>
                 <td><strong class="text-success">${l.weight_grams} g</strong> <small style="color:#94a3b8;">(${l.weight_kg} kg)</small></td>
                 <td>${beBadge}</td>
                 <td>${climateCell}</td>
@@ -4114,7 +4088,6 @@ document.addEventListener('DOMContentLoaded', () => {
 let cachedCorrelationLogs = [];
 
 async function loadCorrelationAnalytics() {
-    if (!window.KABUTECH_IS_ADMIN) return;
     const tbody = document.getElementById('correlation-table-body');
     if (!tbody) return;
 
@@ -4222,9 +4195,9 @@ function applyCorrelationSortAndFilter() {
 
     let html = '';
     rows.forEach(item => {
-        let ratingBadge = '<span class="badge bg-success"><i class="fas fa-check-circle me-1"></i>Optimal Conditions</span>';
+        let ratingBadge = '<span class="badge badge-solid-emerald text-white"><i class="fas fa-check-circle me-1"></i>Optimal Conditions</span>';
         if (item.avg_temp_7d > 28 || item.avg_hum_7d < 80) {
-            ratingBadge = '<span class="badge bg-warning text-dark"><i class="fas fa-exclamation-triangle me-1"></i>Sub-Optimal Environment</span>';
+            ratingBadge = '<span class="badge badge-solid-amber text-white"><i class="fas fa-exclamation-triangle me-1"></i>Sub-Optimal Environment</span>';
         }
 
         html += `
@@ -4265,20 +4238,18 @@ async function loadHardwareDiagnostics() {
             const dutyEl = document.getElementById('diag-pump-duty');
             const deviceConnEl = document.getElementById('diag-device-connection');
 
-            if (rssiEl) rssiEl.textContent = `${data.avg_wifi_rssi_dbm} dBm`;
+            if (rssiEl) rssiEl.textContent = data.device_connected ? 'Active' : 'Standby';
             if (rssiStatusEl) {
-                rssiStatusEl.textContent = data.wifi_signal_quality;
-                rssiStatusEl.className = data.avg_wifi_rssi_dbm >= -70 ? 'badge bg-success' : 'badge bg-warning';
+                rssiStatusEl.textContent = data.device_connected ? 'Auto Monitoring' : 'Ready';
+                rssiStatusEl.className = data.device_connected ? 'badge bg-success' : 'badge bg-secondary';
             }
             if (runtimeEl) runtimeEl.textContent = `${data.pump_runtime_minutes_24h} min`;
-            if (dutyEl) dutyEl.textContent = `Duty cycle: ${data.estimated_duty_cycle_pct}%`;
-            if (mistingCountEl) mistingCountEl.textContent = `${data.misting_activations_24h} bursts`;
+            if (dutyEl) dutyEl.textContent = `Daily usage: ${data.estimated_duty_cycle_pct}%`;
+            if (mistingCountEl) mistingCountEl.textContent = `${data.misting_activations_24h} sprays`;
             if (packetCountEl) packetCountEl.textContent = data.telemetry_packets_24h;
             if (deviceConnEl) {
-                deviceConnEl.innerHTML = data.device_connected 
-                    ? '<span class="pulse-ring-dot me-1"></span> Device Online' 
-                    : '<span class="badge bg-danger me-1">Offline</span> Device Standby';
-                deviceConnEl.className = data.device_connected ? 'small text-success fw-bold d-flex align-items-center justify-content-center gap-1' : 'small text-danger fw-bold';
+                deviceConnEl.textContent = 'Recorded in last 24h';
+                deviceConnEl.className = 'small text-muted';
             }
         }
     } catch (e) {
@@ -4486,11 +4457,11 @@ function updateCameraBadge(status, text) {
 
     if (info) {
         if (status === 'live') {
-            info.textContent = cameraMode === 'mjpeg' ? 'Live Stream 30FPS' : 'Fast Refresh Active';
+            info.textContent = cameraMode === 'mjpeg' ? 'Live View' : 'Fast Refresh';
         } else if (status === 'connecting') {
-            info.textContent = 'Connecting…';
+            info.textContent = 'Loading…';
         } else {
-            info.textContent = 'Offline';
+            info.textContent = 'Standby';
         }
     }
 }
@@ -4516,7 +4487,7 @@ window.cameraStreamError = function(img) {
 
     if (img) img.style.display = 'none';
     if (offlineEl) offlineEl.style.display = 'block';
-    updateCameraBadge('offline', 'OFFLINE');
+    updateCameraBadge('offline', 'STANDBY');
 };
 
 function retryCameraStream() {
@@ -4524,7 +4495,7 @@ function retryCameraStream() {
     const offlineEl = document.getElementById('camera-offline');
     if (!streamEl) return;
 
-    updateCameraBadge('connecting', 'RECONNECTING');
+    updateCameraBadge('connecting', 'LOADING');
     if (offlineEl) offlineEl.style.display = 'none';
     streamEl.style.display = 'block';
 

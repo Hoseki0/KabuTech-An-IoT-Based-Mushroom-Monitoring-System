@@ -53,6 +53,15 @@ Route::middleware('auth.any')->group(function () {
     Route::post('/api/harvest-logs',       [HarvestController::class, 'store']);
     Route::delete('/api/harvest-logs/{id}', [HarvestController::class, 'destroy'])->whereNumber('id');
 
+    // Data, PDF, Excel & CSV Export & Correlation Analytics API (accessible to all authenticated users)
+    Route::get('/api/export/sensor-data',       [ExportController::class, 'exportSensorData']);
+    Route::get('/api/export/sensor-data/excel', [ExportController::class, 'exportSensorExcel']);
+    Route::get('/api/export/sensor-data/pdf',   [ExportController::class, 'exportSensorPdf']);
+    Route::get('/api/export/harvest-logs',      [ExportController::class, 'exportHarvestLogs']);
+    Route::get('/api/export/harvest-logs/excel',[ExportController::class, 'exportHarvestExcel']);
+    Route::get('/api/export/harvest-logs/pdf',  [ExportController::class, 'exportHarvestPdf']);
+    Route::get('/api/analytics/correlation',    [ExportController::class, 'getCorrelationAnalytics']);
+
     // Substrate Batches Lifecycle API
     Route::get('/api/batches',                [BatchController::class, 'index']);
     Route::post('/api/batches',               [BatchController::class, 'store']);
@@ -88,15 +97,6 @@ Route::middleware('auth.any')->group(function () {
         Route::get('/admin', [AdminController::class, 'index'])->name('admin.index');
         Route::patch('/admin/users/{user}/verify', [AdminController::class, 'verify'])->name('admin.users.verify');
         Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
-
-        // Admin-Only Data Export (PDF / Excel / CSV) & Correlation Analytics API
-        Route::get('/api/export/sensor-data',       [ExportController::class, 'exportSensorData']);
-        Route::get('/api/export/sensor-data/excel', [ExportController::class, 'exportSensorExcel']);
-        Route::get('/api/export/sensor-data/pdf',   [ExportController::class, 'exportSensorPdf']);
-        Route::get('/api/export/harvest-logs',      [ExportController::class, 'exportHarvestLogs']);
-        Route::get('/api/export/harvest-logs/excel',[ExportController::class, 'exportHarvestExcel']);
-        Route::get('/api/export/harvest-logs/pdf',  [ExportController::class, 'exportHarvestPdf']);
-        Route::get('/api/analytics/correlation',    [ExportController::class, 'getCorrelationAnalytics']);
 
         // Data Retention Policy
         Route::get('/admin/retention',        [RetentionController::class, 'index'])->name('admin.retention.index');
@@ -146,6 +146,7 @@ Route::prefix('api')->withoutMiddleware(['web'])->group(function () {
     // Camera live feed, snapshot frames & hardware control
     Route::get('/camera-stream', [CameraController::class, 'stream'])->name('camera.stream');
     Route::get('/camera/live-frame', [CameraController::class, 'liveFrame'])->name('camera.live_frame');
+    Route::post('/camera/frame', [CameraController::class, 'uploadFrame'])->name('camera.upload_frame');
     Route::get('/camera/status', [CameraController::class, 'status'])->name('camera.status');
     Route::match(['get', 'post'], '/camera/control', [CameraController::class, 'control'])->name('camera.control');
 });

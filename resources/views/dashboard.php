@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=42">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -45,7 +45,7 @@
 <div id="intro-overlay" class="intro-overlay" aria-live="polite">
     <div class="intro-content">
         <img src="<?php echo e($logoUrl); ?>" alt="" class="intro-logo" width="64" height="64" fetchpriority="high" decoding="async">
-        <p class="intro-subtitle">KabuTech: An IoT-Based Mushroom Farm Monitoring System for Fiona's Mushroom Farm.</p>
+        <p class="intro-subtitle">KabuTech: Smart Mushroom Farm Monitoring System for Fiona's Mushroom Farm.</p>
     </div>
 </div>
 <script>
@@ -82,10 +82,6 @@
             <button class="header-icon-btn theme-toggle-btn" type="button" id="themeToggleBtn" aria-label="Switch to light mode" title="Switch to light mode">
                 <i class="fas fa-sun" id="themeToggleIcon"></i>
             </button>
-            <!-- Connection status -->
-            <div class="connection-status disconnected" id="connection-status" aria-label="Connection status" title="Connecting...">
-                <i id="connection-icon" class="fas fa-wifi"></i>
-            </div>
             <!-- Notifications -->
             <div class="dropdown">
                 <button class="header-icon-btn position-relative" type="button" id="notifDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Alerts">
@@ -150,10 +146,10 @@
 <!-- ──Page Wrapper (sidebar + content) ── -->
 <div class="page-wrapper" id="pageWrapper">
 
-<!-- ── Offline Network Banner ── -->
+<!-- ── Saved Readings Notice Banner ── -->
 <div id="offline-banner" class="offline-banner d-none" role="status" aria-live="polite">
-    <i class="fas fa-wifi-slash me-2"></i>
-    <span><strong>Offline Mode:</strong> Wi-Fi / network is disconnected. Showing last cached farm readings.</span>
+    <i class="fas fa-cloud me-2"></i>
+    <span>Showing saved farm readings — live updates will resume automatically.</span>
 </div>
 
 <!-- ── Mobile Sidebar Backdrop ── -->
@@ -179,16 +175,14 @@
                     <span class="sidebar-label">Sensor Data</span>
                 </a>
             </li>
-            <?php if ($isUserAdmin): ?>
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-exports" onclick="showSection('exports'); setSidebarActive(this); return false;">
                     <span class="sidebar-icon"><i class="fas fa-file-csv"></i></span>
                     <span class="sidebar-label">Export &amp; Analytics</span>
                 </a>
             </li>
-            <?php endif; ?>
         </ul>
-        <div class="sidebar-section-title">Growing & Hardware</div>
+        <div class="sidebar-section-title">Chamber &amp; Growth</div>
         <ul class="sidebar-menu">
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-incubator" onclick="showSection('incubator'); setSidebarActive(this); return false;">
@@ -198,8 +192,8 @@
             </li>
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-diagnostics" onclick="showSection('diagnostics'); setSidebarActive(this); return false;">
-                    <span class="sidebar-icon"><i class="fas fa-microchip"></i></span>
-                    <span class="sidebar-label">Hardware Health</span>
+                    <span class="sidebar-icon"><i class="fas fa-heart-pulse"></i></span>
+                    <span class="sidebar-label">System Activity</span>
                 </a>
             </li>
             <li>
@@ -220,7 +214,7 @@
         <h1 class="dashboard-title">Welcome to KabuTech</h1>
         <p class="dashboard-subtitle">
             <span class="live-indicator"></span>
-            <span id="live-status">Live</span> — Real-time sensor data
+            <span id="live-status">Smart Mushroom Chamber Monitoring</span>
         </p>
         <?php if (isset($installation) && $installation): ?>
         <div class="farm-info-card mt-3 mb-0">
@@ -296,21 +290,20 @@
                     <!-- Misting Mode Buttons: Auto & Manual -->
                     <div class="misting-mode-selector-wrapper mt-3 mb-2">
                         <div class="misting-mode-selector" role="group" aria-label="Misting Control Mode">
-                            <button type="button" class="misting-mode-btn active" id="misting-mode-auto-btn" onclick="setMistingMode('auto')" title="Switch to Automatic (sensor-driven) misting">
+                            <button type="button" class="misting-mode-btn active" id="misting-mode-auto-btn" onclick="setMistingMode('auto')" title="Switch to Automatic misting">
                                 <i class="fas fa-robot me-1"></i> Auto
                             </button>
-                            <button type="button" class="misting-mode-btn" id="misting-mode-manual-btn" onclick="setMistingMode('manual')" title="Switch to Manual relay control">
+                            <button type="button" class="misting-mode-btn" id="misting-mode-manual-btn" onclick="setMistingMode('manual')" title="Switch to Manual control">
                                 <i class="fas fa-hand-pointer me-1"></i> Manual
                             </button>
                         </div>
                     </div>
 
                     <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="misting-btn" onclick="toggleMisting()" title="ESP32 maintains targets in Auto mode. Click to toggle in Manual mode.">
+                        <button class="control-btn auto-standby" id="misting-btn" onclick="toggleMisting()" title="Maintains ideal humidity in Auto mode. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
-                            <span class="d-block small text-muted mb-1">ESP32 IN1 (GPIO 5)</span>
                             <span class="misting-auto-status" id="misting-auto-status">Loading…</span>
                         </div>
                     </div>
@@ -318,33 +311,32 @@
                 </div>
             </div>
         </div>
-        <!-- Separate Exhaust / FAE Fan Card (IN2 / GPIO 23) -->
+        <!-- Ventilation Fan Card -->
         <div class="col-sm-6 col-lg-6 col-xl">
             <div class="stat-card" id="fan-card">
                 <div class="stat-icon"><i class="fas fa-fan"></i></div>
                 <div class="text-center">
-                    <div class="stat-label">Separate Fan</div>
+                    <div class="stat-label">Ventilation Fan</div>
                     <div class="stat-value" id="fan-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="fan-badge">Auto Ready</span>
 
                     <!-- Fan Mode Buttons: Auto & Manual -->
                     <div class="misting-mode-selector-wrapper mt-3 mb-2">
                         <div class="misting-mode-selector" role="group" aria-label="Fan Control Mode">
-                            <button type="button" class="misting-mode-btn active" id="fan-mode-auto-btn" onclick="setFanMode('auto')" title="Switch Separate Fan (IN2 / GPIO 23) to Automatic FAE mode">
+                            <button type="button" class="misting-mode-btn active" id="fan-mode-auto-btn" onclick="setFanMode('auto')" title="Switch Ventilation Fan to Automatic mode">
                                 <i class="fas fa-robot me-1"></i> Auto
                             </button>
-                            <button type="button" class="misting-mode-btn" id="fan-mode-manual-btn" onclick="setFanMode('manual')" title="Switch Separate Fan (IN2 / GPIO 23) to Manual mode">
+                            <button type="button" class="misting-mode-btn" id="fan-mode-manual-btn" onclick="setFanMode('manual')" title="Switch Ventilation Fan to Manual control">
                                 <i class="fas fa-hand-pointer me-1"></i> Manual
                             </button>
                         </div>
                     </div>
 
                     <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="fan-btn" onclick="toggleFan()" title="ESP32 manages Fresh Air Exchange on IN2 (GPIO 23). Click to toggle in Manual mode.">
+                        <button class="control-btn auto-standby" id="fan-btn" onclick="toggleFan()" title="Circulates fresh air automatically. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
-                            <span class="d-block small text-muted mb-1">ESP32 IN2 (GPIO 23)</span>
                             <span class="misting-auto-status" id="fan-auto-status">Loading…</span>
                         </div>
                     </div>
@@ -352,33 +344,32 @@
                 </div>
             </div>
         </div>
-        <!-- Dedicated Peltier Cooler Card (IN3 / GPIO 18) -->
+        <!-- Cooling System Card -->
         <div class="col-sm-6 col-lg-6 col-xl">
             <div class="stat-card" id="cooler-card">
                 <div class="stat-icon"><i class="fas fa-snowflake"></i></div>
                 <div class="text-center">
-                    <div class="stat-label">Peltier Cooler</div>
+                    <div class="stat-label">Cooling System</div>
                     <div class="stat-value" id="cooler-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="cooler-badge">Auto Ready</span>
 
                     <!-- Cooler Mode Buttons: Auto & Manual -->
                     <div class="misting-mode-selector-wrapper mt-3 mb-2">
-                        <div class="misting-mode-selector" role="group" aria-label="Peltier Cooler Control Mode">
-                            <button type="button" class="misting-mode-btn active" id="cooler-mode-auto-btn" onclick="setCoolerMode('auto')" title="Switch Peltier Cooler (IN3 / GPIO 18) to Automatic thermostatic cooling">
+                        <div class="misting-mode-selector" role="group" aria-label="Cooling System Control Mode">
+                            <button type="button" class="misting-mode-btn active" id="cooler-mode-auto-btn" onclick="setCoolerMode('auto')" title="Switch Cooling System to Automatic cooling">
                                 <i class="fas fa-robot me-1"></i> Auto
                             </button>
-                            <button type="button" class="misting-mode-btn" id="cooler-mode-manual-btn" onclick="setCoolerMode('manual')" title="Switch Peltier Cooler (IN3 / GPIO 18) to Manual mode">
+                            <button type="button" class="misting-mode-btn" id="cooler-mode-manual-btn" onclick="setCoolerMode('manual')" title="Switch Cooling System to Manual control">
                                 <i class="fas fa-hand-pointer me-1"></i> Manual
                             </button>
                         </div>
                     </div>
 
                     <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="cooler-btn" onclick="toggleCooler()" title="ESP32 regulates Peltier Cooler + Heatsink Fan on IN3 (GPIO 18). Click to toggle in Manual mode.">
+                        <button class="control-btn auto-standby" id="cooler-btn" onclick="toggleCooler()" title="Cools chamber automatically when warm. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
-                            <span class="d-block small text-muted mb-1">ESP32 IN3 (GPIO 18)</span>
                             <span class="misting-auto-status" id="cooler-auto-status">Loading…</span>
                         </div>
                     </div>
@@ -495,23 +486,21 @@
                                     <span class="fw-semibold text-light" style="font-size: 0.88rem;">
                                         <i class="fas fa-table-list me-1 text-success"></i>Sensor Readings Log
                                     </span>
-                                    <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-25" id="dash-interval-badge" style="font-size: 0.7rem;">Live Readings</span>
-                                    <!-- Clear Separation: All vs Automatic (IoT) vs Manual Readings -->
+                                    <span class="badge badge-solid-emerald text-white" id="dash-interval-badge" style="font-size: 0.71rem; color:#ffffff !important;">Live Readings</span>
+                                    <!-- Clear Separation: All vs Automatic vs Manual Readings -->
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Reading source filter">
-                                        <button type="button" class="btn btn-outline-secondary py-0 px-2 active dash-source-tab" data-source="all" onclick="setSensorSourceFilter('all')" style="font-size: 0.72rem;">All</button>
-                                        <button type="button" class="btn btn-outline-info py-0 px-2 dash-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')" style="font-size: 0.72rem;"><i class="fas fa-microchip me-1"></i>Automatic (IoT)</button>
-                                        <button type="button" class="btn btn-outline-warning py-0 px-2 dash-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')" style="font-size: 0.72rem;"><i class="fas fa-pen-to-square me-1"></i>Manual</button>
+                                        <button type="button" class="btn py-0 px-2 active dash-source-tab" data-source="all" onclick="setSensorSourceFilter('all')" style="font-size: 0.74rem;">All</button>
+                                        <button type="button" class="btn py-0 px-2 dash-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')" style="font-size: 0.74rem;"><i class="fas fa-clock me-1"></i>Automatic</button>
+                                        <button type="button" class="btn py-0 px-2 dash-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')" style="font-size: 0.74rem;"><i class="fas fa-pen-to-square me-1"></i>Manual Entry</button>
                                     </div>
                                 </div>
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <?php if ($isUserAdmin): ?>
-                                    <!-- Contextual Quick Export right next to Overview Sensor Log (Admin Only) -->
+                                    <!-- Contextual Quick Export right next to Overview Sensor Log -->
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Export sensor readings">
                                         <button type="button" onclick="openContextualExport('sensor', 'pdf')" class="btn btn-outline-danger py-0 px-2" title="Export Sensor Log as PDF" style="font-size: 0.72rem;"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                                         <button type="button" onclick="openContextualExport('sensor', 'excel')" class="btn btn-outline-success py-0 px-2" title="Export Sensor Log as Excel" style="font-size: 0.72rem;"><i class="fas fa-file-excel me-1"></i>Excel</button>
                                         <button type="button" onclick="openContextualExport('sensor', 'csv')" class="btn btn-outline-primary py-0 px-2" title="Export Sensor Log as CSV" style="font-size: 0.72rem;"><i class="fas fa-file-csv me-1"></i>CSV</button>
                                     </div>
-                                    <?php endif; ?>
                                     <label for="dash-interval-select" class="small text-muted mb-0">Average:</label>
                                     <select id="dash-interval-select" class="form-select form-select-sm py-0" style="width: auto; font-size: 0.76rem;">
                                         <option value="raw" selected>Live (Every 5s)</option>
@@ -563,23 +552,27 @@
                         <span class="badge mush-badge is-good" id="ml-badge-status" style="font-size:0.75rem;"><i class="fas fa-seedling me-1"></i> Smart Monitor Active</span>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size:0.75rem;" data-bs-toggle="collapse" data-bs-target="#overviewManualSensorCollapse" aria-expanded="false" aria-controls="overviewManualSensorCollapse">
-                            <i class="fas fa-temperature-half me-1"></i> Manual Temp/Humidity
+                        <button type="button" class="btn btn-sm btn-manual-entry py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="collapse" data-bs-target="#overviewManualSensorCollapse" aria-expanded="false" aria-controls="overviewManualSensorCollapse">
+                            <i class="fas fa-pen-to-square me-1"></i> Manual Entry
                         </button>
-                        <button type="button" class="btn btn-sm btn-success py-0 px-2" style="font-size:0.75rem;" data-bs-toggle="collapse" data-bs-target="#overviewBatchCollapse" aria-expanded="false" aria-controls="overviewBatchCollapse">
+                        <button type="button" class="btn btn-sm btn-success py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="collapse" data-bs-target="#overviewBatchCollapse" aria-expanded="false" aria-controls="overviewBatchCollapse">
                             <i class="fas fa-plus me-1"></i> Register Batch
                         </button>
-                        <button type="button" class="btn btn-sm py-0 px-2 mush-link" style="font-size:0.75rem; border: 1px solid var(--mush-border); background: rgba(16, 185, 129, 0.1);" data-bs-toggle="modal" data-bs-target="#mlModelModal"><i class="fas fa-chart-line me-1"></i> Technical Metrics</button>
-                        <small class="text-muted">Auto climate targets</small>
+                        <button type="button" class="btn btn-sm py-1 px-2 mush-link" style="font-size:0.76rem; border: 1px solid var(--mush-border); background: rgba(16, 185, 129, 0.14); color: #ffffff;" data-bs-toggle="modal" data-bs-target="#mlModelModal"><i class="fas fa-chart-line me-1"></i> Technical Metrics</button>
                     </div>
                 </div>
                 <div class="collapse" id="overviewManualSensorCollapse">
-                    <div class="card-body border-bottom border-secondary" style="background: rgba(16, 185, 129, 0.05);">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="small fw-semibold text-warning"><i class="fas fa-pen-to-square me-1"></i>Log Manual Temperature &amp; Humidity Reading</span>
-                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('overviewManualSensorCollapse')" title="Close manual reading form">
-                                <i class="fas fa-times me-1"></i>Close
-                            </button>
+                    <div class="card-body border-bottom border-secondary" style="background: rgba(16, 185, 129, 0.06);">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="small fw-bold text-white"><i class="fas fa-pen-to-square me-1"></i>Manual Entry — Record Temperature &amp; Humidity</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="fillManualSensorFromLive('overview')" title="Auto-fill current live sensor values">
+                                    <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Reading
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('overviewManualSensorCollapse')" title="Close manual reading form">
+                                    <i class="fas fa-times me-1"></i>Close
+                                </button>
+                            </div>
                         </div>
                         <form id="overviewManualSensorForm" class="row g-2 align-items-end">
                             <div class="col-md-3 col-sm-6">
@@ -831,30 +824,33 @@
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <span class="fw-semibold"><i class="fas fa-database me-2 text-info"></i>Sensor Data &amp; Telemetry Logs</span>
-                        <small class="text-muted d-block" id="history-subtitle">Automatic IoT sensor readings &amp; manual inspection logs</small>
+                        <span class="fw-semibold"><i class="fas fa-database me-2 text-info"></i>Sensor Readings</span>
+                        <small class="text-muted d-block" id="history-subtitle">Automatic sensor readings &amp; manual inspection logs</small>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <?php if ($isUserAdmin): ?>
-                        <!-- Contextual Export Placed Directly on the Sensor Data Log (Admin Only) -->
+                        <!-- Contextual Export Placed Directly on the Sensor Data Log -->
                         <div class="btn-group btn-group-sm" role="group" aria-label="Export Sensor Data">
                             <button type="button" onclick="openContextualExport('sensor', 'pdf')" class="btn btn-danger" title="Export filtered sensor log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                             <button type="button" onclick="openContextualExport('sensor', 'excel')" class="btn btn-success" title="Export filtered sensor log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
                             <button type="button" onclick="openContextualExport('sensor', 'csv')" class="btn btn-primary" title="Export filtered sensor log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
                         </div>
-                        <?php endif; ?>
-                        <button type="button" class="btn btn-sm btn-outline-warning py-1 px-2" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
-                            <i class="fas fa-pen-to-square me-1"></i> Log Manual Reading
+                        <button type="button" class="btn btn-sm btn-manual-entry py-1 px-3" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
+                            <i class="fas fa-pen-to-square me-1"></i> Log Manual Entry
                         </button>
                     </div>
                 </div>
                 <div class="collapse border-bottom border-secondary" id="historyManualSensorCollapse">
-                    <div class="card-body" style="background: rgba(16, 185, 129, 0.05);">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <span class="small fw-semibold text-warning"><i class="fas fa-pen-to-square me-1"></i>Log Manual Temperature &amp; Humidity Reading</span>
-                            <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('historyManualSensorCollapse')" title="Close manual reading form">
-                                <i class="fas fa-times me-1"></i>Close
-                            </button>
+                    <div class="card-body" style="background: rgba(16, 185, 129, 0.06);">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="small fw-bold text-white"><i class="fas fa-pen-to-square me-1"></i>Manual Entry — Record Temperature &amp; Humidity</span>
+                            <div class="d-flex align-items-center gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="fillManualSensorFromLive('history')" title="Auto-fill current live sensor values">
+                                    <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Reading
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-light py-0 px-2" onclick="closeCollapsePanel('historyManualSensorCollapse')" title="Close manual reading form">
+                                    <i class="fas fa-times me-1"></i>Close
+                                </button>
+                            </div>
                         </div>
                         <form id="historyManualSensorForm" class="row g-2 align-items-end">
                             <div class="col-md-3 col-sm-6">
@@ -923,23 +919,23 @@
                         </div>
 
                         <!-- Dedicated Source Tabs + Filter & Sort Controls for Sensor Logs -->
-                        <div class="p-2 rounded border border-secondary border-opacity-25" style="background: rgba(15, 23, 42, 0.45);">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 pb-2 border-bottom border-secondary border-opacity-20">
+                        <div class="p-2 filter-toolbar-box">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2 pb-2 border-bottom border-secondary border-opacity-25">
                                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                                    <span class="small text-muted fw-semibold"><i class="fas fa-layer-group me-1"></i>Reading Type:</span>
+                                    <span class="small text-white fw-semibold"><i class="fas fa-layer-group me-1"></i>Reading Type:</span>
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Sensor Source Separation">
-                                        <button type="button" class="btn btn-outline-light active history-source-tab" data-source="all" onclick="setSensorSourceFilter('all')">
-                                            All Readings <span class="badge bg-secondary ms-1" id="history-count-all">0</span>
+                                        <button type="button" class="btn active history-source-tab" data-source="all" onclick="setSensorSourceFilter('all')">
+                                            All Readings <span class="badge bg-dark text-white ms-1" id="history-count-all">0</span>
                                         </button>
-                                        <button type="button" class="btn btn-outline-info history-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')">
-                                            <i class="fas fa-microchip me-1"></i>Automatic Readings (IoT) <span class="badge bg-info text-dark ms-1" id="history-count-auto">0</span>
+                                        <button type="button" class="btn history-source-tab" data-source="auto" onclick="setSensorSourceFilter('auto')">
+                                            <i class="fas fa-clock me-1"></i>Automatic <span class="badge badge-solid-cyan ms-1" id="history-count-auto">0</span>
                                         </button>
-                                        <button type="button" class="btn btn-outline-warning history-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')">
-                                            <i class="fas fa-pen-to-square me-1"></i>Manual Readings <span class="badge bg-warning text-dark ms-1" id="history-count-manual">0</span>
+                                        <button type="button" class="btn history-source-tab" data-source="manual" onclick="setSensorSourceFilter('manual')">
+                                            <i class="fas fa-pen-to-square me-1"></i>Manual Entry <span class="badge badge-solid-amber ms-1" id="history-count-manual">0</span>
                                         </button>
                                     </div>
                                 </div>
-                                <div class="small text-muted" id="history-filter-summary">Showing latest telemetry records</div>
+                                <div class="small text-muted" id="history-filter-summary">Showing latest sensor readings</div>
                             </div>
                             <div class="row g-2 align-items-end">
                                 <div class="col-6 col-md-2">
@@ -1214,14 +1210,12 @@
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest &amp; Yield Tracking Log</span>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <?php if ($isUserAdmin): ?>
-                        <!-- Contextual Export Placed Directly on the Harvest Log (Admin Only) -->
+                        <!-- Contextual Export Placed Directly on the Harvest Log -->
                         <div class="btn-group btn-group-sm" role="group" aria-label="Export Harvest Yield Log">
                             <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-danger" title="Export filtered harvest log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                             <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-success" title="Export filtered harvest log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
                             <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-primary" title="Export filtered harvest log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
                         </div>
-                        <?php endif; ?>
                         <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="modal" data-bs-target="#logHarvestModal">
                             <i class="fas fa-plus me-1"></i> Log Harvest
                         </button>
@@ -1320,8 +1314,7 @@
 
     </div><!-- /#incubator-section -->
 
-    <?php if ($isUserAdmin): ?>
-    <!-- Export & Analytics Section (Administrator Only) -->
+    <!-- Export & Analytics Section -->
     <div class="row mt-4 d-none" id="exports-section">
         <div class="col-12 mb-4">
             <div class="card glass-card">
@@ -1333,8 +1326,8 @@
                     <div class="row g-4">
                         <div class="col-md-6">
                             <div class="p-3 border border-secondary rounded glass-card h-100">
-                                <h6 class="fw-bold mb-2"><i class="fas fa-database me-2 text-info"></i>Sensor Telemetry Report (PDF / Excel / CSV)</h6>
-                                <p class="small text-muted mb-3">Download temperature, humidity, misting pump, and fan logs as PDF, Excel (.xlsx), or CSV.</p>
+                                <h6 class="fw-bold mb-2"><i class="fas fa-database me-2 text-info"></i>Sensor Readings Report (PDF / Excel / CSV)</h6>
+                                <p class="small text-muted mb-3">Download temperature, humidity, misting, and ventilation logs as PDF, Excel (.xlsx), or CSV.</p>
                                 <form id="exportSensorDataForm" method="GET" action="<?php echo e($base); ?>/api/export/sensor-data" target="_blank">
                                     <div class="row g-2 mb-3">
                                         <div class="col-6">
@@ -1358,7 +1351,7 @@
                                             <label class="form-label small">Reading Source</label>
                                             <select name="source" class="form-select form-select-sm">
                                                 <option value="all">All (Auto + Manual)</option>
-                                                <option value="auto">Automatic (IoT) Only</option>
+                                                <option value="auto">Automatic Only</option>
                                                 <option value="manual">Manual Readings Only</option>
                                             </select>
                                         </div>
@@ -1493,74 +1486,43 @@
             </div>
         </div>
     </div>
-    <?php endif; ?>
 
-    <!-- Hardware Health Diagnostics Section -->
+    <!-- Daily Chamber Activity Section -->
     <div class="row mt-4 d-none" id="diagnostics-section">
         <div class="col-12 mb-4">
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><i class="fas fa-microchip me-2 text-info"></i>Hardware Diagnostic &amp; Health Metrics</span>
-                    <button class="btn btn-sm btn-outline-info" onclick="loadHardwareDiagnostics()"><i class="fas fa-sync me-1"></i> Refresh Metrics</button>
+                    <span class="fw-semibold"><i class="fas fa-heart-pulse me-2 text-info"></i>Daily Chamber Activity</span>
+                    <button class="btn btn-sm btn-outline-info" onclick="loadHardwareDiagnostics()"><i class="fas fa-sync me-1"></i> Refresh</button>
                 </div>
                 <div class="card-body">
                     <div class="row g-4">
                         <div class="col-md-3">
                             <div class="p-3 text-center rounded border border-secondary" style="background: rgba(56, 189, 248, 0.08);">
-                                <div class="small text-muted mb-1"><i class="fas fa-wifi me-1 text-info"></i>Wi-Fi Signal Strength</div>
-                                <div class="h3 mb-1 fw-bold text-info" id="diag-wifi-rssi">-- dBm</div>
-                                <span class="badge bg-info" id="diag-wifi-status">Checking…</span>
+                                <div class="small text-muted mb-1"><i class="fas fa-circle-check me-1 text-info"></i>Chamber Status</div>
+                                <div class="h3 mb-1 fw-bold text-info" id="diag-wifi-rssi">Active</div>
+                                <span class="badge bg-info" id="diag-wifi-status">Ready</span>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="p-3 text-center rounded border border-secondary" style="background: rgba(16, 185, 129, 0.08);">
-                                <div class="small text-muted mb-1"><i class="fas fa-faucet-drip me-1 text-success"></i>Pump Daily Runtime</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-faucet-drip me-1 text-success"></i>Misting Time Today</div>
                                 <div class="h3 mb-1 fw-bold text-success" id="diag-pump-runtime">-- min</div>
-                                <span class="small text-muted" id="diag-pump-duty">Duty cycle: --%</span>
+                                <span class="small text-muted" id="diag-pump-duty">Daily usage: --%</span>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="p-3 text-center rounded border border-secondary" style="background: rgba(245, 158, 11, 0.08);">
-                                <div class="small text-muted mb-1"><i class="fas fa-spray-can me-1 text-warning"></i>24h Misting Activations</div>
-                                <div class="h3 mb-1 fw-bold text-warning" id="diag-misting-count">-- bursts</div>
-                                <span class="small text-muted">Relay trigger count</span>
+                                <div class="small text-muted mb-1"><i class="fas fa-spray-can me-1 text-warning"></i>Misting Cycles (24h)</div>
+                                <div class="h3 mb-1 fw-bold text-warning" id="diag-misting-count">-- sprays</div>
+                                <span class="small text-muted">Last 24 hours</span>
                             </div>
                         </div>
                         <div class="col-md-3">
                             <div class="p-3 text-center rounded border border-secondary" style="background: rgba(99, 102, 241, 0.08);">
-                                <div class="small text-muted mb-1"><i class="fas fa-satellite-dish me-1 text-indigo"></i>24h Telemetry Packets</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-clipboard-check me-1 text-indigo"></i>Readings Logged (24h)</div>
                                 <div class="h3 mb-1 fw-bold" style="color:#818cf8;" id="diag-packet-count">--</div>
-                                <span class="small text-muted" id="diag-device-connection">Connected</span>
-                            </div>
-                        </div>
-                    </div>
-                    <!-- ESP32 Relay & Pinout Reference Bar -->
-                    <div class="row g-3 mt-2">
-                        <div class="col-md-4">
-                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(16, 185, 129, 0.06);">
-                                <div>
-                                    <div class="small fw-semibold text-white"><i class="fas fa-spray-can me-1 text-success"></i>Relay IN1 · Misting Maker</div>
-                                    <div class="small text-muted">ESP32 <code>GPIO 5</code> &rarr; <code>IN1</code> (<code>NO1</code>)</div>
-                                </div>
-                                <span class="badge bg-success">GPIO 5</span>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(56, 189, 248, 0.06);">
-                                <div>
-                                    <div class="small fw-semibold text-white"><i class="fas fa-fan me-1 text-info"></i>Relay IN2 · Separate Chamber Fan</div>
-                                    <div class="small text-muted">ESP32 <code>GPIO 23</code> &rarr; <code>IN2</code> (<code>NO2</code>)</div>
-                                </div>
-                                <span class="badge bg-info text-dark" id="diag-in2-badge">GPIO 23</span>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="p-2 rounded border border-secondary d-flex align-items-center justify-content-between" style="background: rgba(14, 165, 233, 0.08);">
-                                <div>
-                                    <div class="small fw-semibold text-white"><i class="fas fa-snowflake me-1 text-info"></i>Relay IN3 · TEC1-12706 Peltier + Fan</div>
-                                    <div class="small text-muted">ESP32 <code>GPIO 18</code> &rarr; <code>IN3</code> (<code>NO3</code>)</div>
-                                </div>
-                                <span class="badge bg-primary" id="diag-in3-badge">GPIO 18</span>
+                                <span class="small text-muted" id="diag-device-connection">Recorded in last 24h</span>
                             </div>
                         </div>
                     </div>
@@ -1578,28 +1540,28 @@
                         <span class="fw-semibold"><i class="fas fa-video me-2 text-success"></i>Live Camera Monitoring</span>
                         <span id="camera-status-pill" class="camera-overlay-badge" style="font-size:0.7rem; padding: 0.15rem 0.5rem;">
                             <span id="camera-pulse-indicator" class="camera-pulse-dot connecting"></span>
-                            <span id="camera-status-text">INITIALIZING</span>
+                            <span id="camera-status-text">READY</span>
                         </span>
                     </div>
                     <div class="camera-toolbar">
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Stream mode">
-                            <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth MJPEG video stream">
-                                <i class="fas fa-play-circle me-1"></i>Live Stream
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Camera view mode">
+                            <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth live video view">
+                                <i class="fas fa-play-circle me-1"></i>Live View
                             </button>
-                            <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1s Snapshot refresh mode (ultra-reliable, low-bandwidth)">
+                            <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1-second photo refresh mode">
                                 <i class="fas fa-sync me-1"></i>Fast Refresh
                             </button>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle ESP32-CAM Flash LED">
+                        <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle Camera Light">
                             <i class="fas fa-lightbulb"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and archive snapshot">
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and save photo">
                             <i class="fas fa-camera me-1"></i>Capture
                         </button>
                         <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleCameraFullscreen()" title="Fullscreen view">
                             <i class="fas fa-expand"></i>
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Reload feed">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Refresh camera">
                             <i class="fas fa-redo-alt"></i>
                         </button>
                     </div>
@@ -1613,42 +1575,40 @@
                     <div class="camera-player-box" id="camera-player-container">
                         <div class="camera-overlay-top">
                             <span class="camera-overlay-badge">
-                                <i class="fas fa-microchip text-primary"></i> ESP32-CAM (OV2640/OV3660)
+                                <i class="fas fa-video text-success"></i> Chamber Camera
                             </span>
                             <span class="camera-overlay-badge" id="camera-fps-badge">
-                                <i class="fas fa-broadcast-tower text-success"></i> <span id="camera-stream-info">Connecting…</span>
+                                <i class="fas fa-circle text-success" style="font-size: 0.5rem;"></i> <span id="camera-stream-info">Loading…</span>
                             </span>
                         </div>
                         <img id="camera-stream"
                              data-src="<?php echo e($cameraSrc); ?>"
-                             alt="ESP32-CAM Live Stream"
+                             alt="Chamber Live Camera"
                              class="camera-stream-img"
                              style="display:none;"
                              onload="onCameraStreamLoad(this)"
                              onerror="window.cameraStreamError && window.cameraStreamError(this);">
                     </div>
                     <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
-                        <i class="fas fa-video-slash text-danger fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Camera Stream Unreachable</h6>
+                        <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
+                        <h6 class="fw-bold mb-1 text-white">Live Camera Unavailable</h6>
                         <p class="text-muted small mb-3">
-                            Unable to connect to ESP32-CAM stream proxy.
+                            Make sure the chamber camera is powered on, then click Refresh.
                         </p>
                         <div class="d-flex justify-content-center gap-2 flex-wrap">
                             <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
-                                <i class="fas fa-sync me-1"></i> Try Fast Refresh Mode
+                                <i class="fas fa-sync me-1"></i> Switch to Fast Refresh
                             </button>
                             <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()">
-                                <i class="fas fa-redo-alt me-1"></i> Retry Connection
+                                <i class="fas fa-redo-alt me-1"></i> Refresh Camera
                             </button>
                         </div>
                     </div>
                     <?php else: ?>
                     <div class="camera-offline-msg">
                         <i class="fas fa-camera text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Connect your ESP32-CAM</h6>
-                        <p class="text-muted small mb-2">Add to your <code>.env</code> file:</p>
-                        <p class="mb-2"><code>ESP32_CAM_STREAM_URL=http://YOUR_ESP32_CAM_IP:81/stream</code></p>
-                        <p class="text-muted small mb-0">Use the IP address shown in the Arduino Serial Monitor after connecting the ESP32-CAM to Wi‑Fi.</p>
+                        <h6 class="fw-bold mb-1 text-white">Chamber Camera Not Set Up</h6>
+                        <p class="text-muted small mb-0">Power on the chamber camera to view live photos of your mushrooms.</p>
                     </div>
                     <?php endif; ?>
                 </div>
@@ -1881,7 +1841,7 @@
             <div class="col-md-6">
               <label for="new-box-id" class="form-label small">Box Unique Identifier</label>
               <input type="text" id="new-box-id" class="form-control form-control-sm" placeholder="e.g. box_d" required>
-              <small class="text-muted" style="font-size: 0.65rem;">Unique key for ESP32 telemetry (e.g. box_d)</small>
+              <small class="text-muted" style="font-size: 0.65rem;">Short box code (e.g. box_d)</small>
             </div>
             <div class="col-md-6">
               <label for="new-box-name" class="form-label small">Box Display Name</label>
@@ -1962,7 +1922,7 @@
         <div class="row g-3 mb-3">
           <div class="col-md-6">
             <div class="card h-100 border border-secondary border-opacity-25 bg-dark bg-opacity-10 p-3">
-              <span class="fw-semibold small text-primary mb-2"><i class="fas fa-tower-broadcast me-1"></i>Active Telemetry Ingestion</span>
+              <span class="fw-semibold small text-primary mb-2"><i class="fas fa-thermometer-half me-1"></i>Live Chamber Readings</span>
               <div class="d-flex justify-content-between small py-1 border-bottom border-secondary border-opacity-10">
                 <span class="text-muted">Observed Avg Temperature</span>
                 <span class="fw-semibold" id="modal-telemetry-temp">—</span>
@@ -2083,8 +2043,8 @@
         <span>Incubator</span>
     </button>
     <button type="button" class="mobile-nav-item" data-section="diagnostics" onclick="mobileNavTo('diagnostics', 'sidebar-diagnostics', this)">
-        <i class="fas fa-microchip"></i>
-        <span>Health</span>
+        <i class="fas fa-heart-pulse"></i>
+        <span>Activity</span>
     </button>
     <button type="button" class="mobile-nav-item" onclick="toggleMobileSidebar(true)">
         <i class="fas fa-bars"></i>
@@ -2098,10 +2058,6 @@
 window.KABUTECH_BASE_URL = <?php echo json_encode($base); ?>;
 window.KABUTECH_IS_ADMIN = <?php echo json_encode((bool) $isUserAdmin); ?>;
 window.openExportReport = function(reportType, format) {
-    if (!window.KABUTECH_IS_ADMIN) {
-        if (typeof window.showNotification === 'function') window.showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
-        return;
-    }
     var isSensor = reportType === 'sensor';
     var form = document.getElementById(isSensor ? 'exportSensorDataForm' : 'exportHarvestLogsForm');
     var baseUrl = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL : '';
@@ -2137,10 +2093,6 @@ window.closeCollapsePanel = function(collapseId) {
     }
 };
 window.openContextualExport = function(reportType, format) {
-    if (!window.KABUTECH_IS_ADMIN) {
-        if (typeof window.showNotification === 'function') window.showNotification('Administrator access is required for Data Export & Analytics.', 'warning');
-        return;
-    }
     var isSensor = reportType === 'sensor';
     var baseUrl = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL.replace(/\/$/, '') : '';
     var baseEndpoint = baseUrl + '/api/export/' + (isSensor ? 'sensor-data' : 'harvest-logs');
@@ -2180,21 +2132,21 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=37"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=42"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v37) so updated JS is never blocked by ignoreSearch
+    // Purge any old Service Worker static caches (< v42) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v37') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v42') {
                     caches.delete(name);
                 }
             });
         });
     }
 
-    // Inline 0ms Instant Optimistic UI controller for Peltier Cooler (IN3 / GPIO 18)
+    // Inline 0ms Instant Optimistic UI controller for Cooling System
     var inlineCoolerMode = 'auto';
     var inlineCoolerStatus = false;
     var inlineCoolerAbort = null;
@@ -2237,8 +2189,8 @@ window.openContextualExport = function(reportType, format) {
         var el = document.getElementById('cooler-auto-status');
         if (!el) return;
         el.textContent = (inlineCoolerMode === 'manual')
-            ? 'Manual mode — use Turn ON/OFF above'
-            : 'Auto cooling — ON above target temp, OFF once cooled';
+            ? 'Manual control — use Turn ON / OFF above'
+            : 'Automatic — cools chamber when warm';
     }
 
     function syncCoolerDisplay(status) {
@@ -2257,7 +2209,7 @@ window.openContextualExport = function(reportType, format) {
                 if (buttonElement) {
                     buttonElement.innerHTML = '<i class="fas fa-snowflake fa-spin me-2"></i>Auto Cooling';
                     buttonElement.className = 'control-btn auto-spraying pulse';
-                    buttonElement.title = 'Peltier Cooler (IN3 / GPIO 18) is currently cooling under Auto mode';
+                    buttonElement.title = 'Cooling System is running automatically';
                 }
             } else {
                 if (statusElement) statusElement.textContent = 'AUTO';
@@ -2268,7 +2220,7 @@ window.openContextualExport = function(reportType, format) {
                 if (buttonElement) {
                     buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
                     buttonElement.className = 'control-btn auto-standby';
-                    buttonElement.title = 'ESP32 turns ON Peltier Cooler (IN3 / GPIO 18) above target temp and OFF once cooled.';
+                    buttonElement.title = 'Cools the chamber automatically when warm. Switch to Manual to turn ON or OFF.';
                 }
             }
         } else {
@@ -2281,7 +2233,7 @@ window.openContextualExport = function(reportType, format) {
                 if (buttonElement) {
                     buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
                     buttonElement.className = 'control-btn off';
-                    buttonElement.title = 'Click to turn Peltier Cooler (IN3) OFF';
+                    buttonElement.title = 'Click to turn Cooling System OFF';
                 }
             } else {
                 if (statusElement) statusElement.textContent = 'OFF';
@@ -2292,7 +2244,7 @@ window.openContextualExport = function(reportType, format) {
                 if (buttonElement) {
                     buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
                     buttonElement.className = 'control-btn';
-                    buttonElement.title = 'Click to turn Peltier Cooler (IN3) ON';
+                    buttonElement.title = 'Click to turn Cooling System ON';
                 }
             }
         }
@@ -2311,8 +2263,6 @@ window.openContextualExport = function(reportType, format) {
         var prevMode = inlineCoolerMode;
         var prevStatus = inlineCoolerStatus;
 
-        // Instant 0ms UI update before fetch:
-        // Switching to Manual mode keeps/turns Peltier Cooler ON so it never auto-turns off
         window._lastCoolerClickAt = Date.now();
         inlineCoolerMode = mode;
         inlineCoolerStatus = (mode === 'manual') ? true : false;
@@ -2339,7 +2289,7 @@ window.openContextualExport = function(reportType, format) {
             });
             var result = await res.json();
             if (res.ok && result.success) {
-                notify(result.message || ('Peltier Cooler mode switched to ' + mode.toUpperCase()), 'success');
+                notify(result.message || ('Cooling System switched to ' + mode.toUpperCase() + ' mode'), 'success');
             } else {
                 throw new Error(result.message || 'Failed to switch cooler mode');
             }
@@ -2351,7 +2301,7 @@ window.openContextualExport = function(reportType, format) {
             if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
             if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
             syncCoolerDisplay(prevStatus);
-            notify('Failed to change Peltier Cooler mode. Please try again.', 'error');
+            notify('Failed to change Cooling System mode. Please try again.', 'error');
         }
     };
 
@@ -2361,7 +2311,6 @@ window.openContextualExport = function(reportType, format) {
         var targetMode = 'manual';
         var newStatus = (inlineCoolerMode === 'auto') ? true : !inlineCoolerStatus;
 
-        // Instant 0ms UI update before fetch
         window._lastCoolerClickAt = Date.now();
         inlineCoolerMode = targetMode;
         inlineCoolerStatus = newStatus;
@@ -2385,9 +2334,9 @@ window.openContextualExport = function(reportType, format) {
             });
             var result = await res.json();
             if (res.ok && result.success) {
-                notify(newStatus ? 'Peltier Cooler (IN3) turned ON (Manual mode)' : 'Peltier Cooler (IN3) turned OFF', 'success');
+                notify(newStatus ? 'Cooling System turned ON' : 'Cooling System turned OFF', 'success');
             } else {
-                throw new Error(result.message || 'Failed to control Peltier Cooler');
+                throw new Error(result.message || 'Failed to control Cooling System');
             }
         } catch (err) {
             if (err && err.name === 'AbortError') return;
@@ -2397,7 +2346,7 @@ window.openContextualExport = function(reportType, format) {
             if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
             if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
             syncCoolerDisplay(prevStatus);
-            notify('Failed to control Peltier Cooler. Please try again.', 'error');
+            notify('Failed to control Cooling System. Please try again.', 'error');
         }
     };
 

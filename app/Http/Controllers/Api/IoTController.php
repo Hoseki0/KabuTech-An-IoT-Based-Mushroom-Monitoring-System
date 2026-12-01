@@ -281,7 +281,7 @@ class IoTController extends Controller
         );
         return response()->json([
             'success'      => true,
-            'message'      => 'Separate Fan (IN2 / GPIO 23) ' . ($mode === 'auto' ? 'switched to Automatic FAE mode' : ($desiredOn ? 'turned ON (Manual — stays ON until turned OFF)' : 'turned OFF (Manual)')),
+            'message'      => 'Ventilation Fan ' . ($mode === 'auto' ? 'switched to Automatic mode' : ($desiredOn ? 'turned ON (Manual)' : 'turned OFF (Manual)')),
             'desired_on'   => $desiredOn,
             'desired_mode' => $mode,
         ]);
@@ -321,7 +321,7 @@ class IoTController extends Controller
         \Illuminate\Support\Facades\Cache::put('iot:cooler_system_active', $desiredOn, 3600);
         return response()->json([
             'success'      => true,
-            'message'      => 'Peltier Cooler (IN3 / GPIO 18) ' . ($mode === 'auto' ? 'switched to Automatic thermostatic mode' : ($desiredOn ? 'turned ON (Manual — stays ON until turned OFF)' : 'turned OFF (Manual)')),
+            'message'      => 'Cooling System ' . ($mode === 'auto' ? 'switched to Automatic mode' : ($desiredOn ? 'turned ON (Manual)' : 'turned OFF (Manual)')),
             'desired_on'   => $desiredOn,
             'desired_mode' => $mode,
         ]);
@@ -373,15 +373,27 @@ class IoTController extends Controller
             $baseQuery->where('recorded_at', '<=', $endDate . ' 23:59:59');
         }
 
-        if (in_array($interval, $validIntervals, true) && DB::getDriverName() === 'mysql') {
-            $bucketExpr = match ($interval) {
-                '5m'  => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 300)',
-                '30m' => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 1800)',
-                '1h'  => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600)',
-                '1d'  => 'DATE(DATE_ADD(recorded_at, INTERVAL 8 HOUR))',
-                '1w'  => 'YEARWEEK(DATE_ADD(recorded_at, INTERVAL 8 HOUR), 1)',
-                '1mo' => "DATE_FORMAT(DATE_ADD(recorded_at, INTERVAL 8 HOUR), '%Y-%m')",
-            };
+        $driver = DB::getDriverName();
+        if (in_array($interval, $validIntervals, true) && in_array($driver, ['mysql', 'mariadb', 'pgsql'], true)) {
+            if ($driver === 'pgsql') {
+                $bucketExpr = match ($interval) {
+                    '5m'  => 'FLOOR(EXTRACT(EPOCH FROM recorded_at) / 300)',
+                    '30m' => 'FLOOR(EXTRACT(EPOCH FROM recorded_at) / 1800)',
+                    '1h'  => 'FLOOR(EXTRACT(EPOCH FROM recorded_at) / 3600)',
+                    '1d'  => "TO_CHAR(recorded_at + INTERVAL '8 hours', 'YYYY-MM-DD')",
+                    '1w'  => "TO_CHAR(recorded_at + INTERVAL '8 hours', 'IYYY-IW')",
+                    '1mo' => "TO_CHAR(recorded_at + INTERVAL '8 hours', 'YYYY-MM')",
+                };
+            } else {
+                $bucketExpr = match ($interval) {
+                    '5m'  => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 300)',
+                    '30m' => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 1800)',
+                    '1h'  => 'FLOOR(UNIX_TIMESTAMP(recorded_at) / 3600)',
+                    '1d'  => 'DATE(DATE_ADD(recorded_at, INTERVAL 8 HOUR))',
+                    '1w'  => 'YEARWEEK(DATE_ADD(recorded_at, INTERVAL 8 HOUR), 1)',
+                    '1mo' => "DATE_FORMAT(DATE_ADD(recorded_at, INTERVAL 8 HOUR), '%Y-%m')",
+                };
+            }
 
             $rows = $baseQuery
                 ->selectRaw(

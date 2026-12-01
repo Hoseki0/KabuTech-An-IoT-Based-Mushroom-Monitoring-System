@@ -1,10 +1,11 @@
 @echo off
+cd /d "%~dp0.."
 echo ===================================================
 echo Auto-Updating GitHub Repository...
 echo ===================================================
 echo.
 
-:: Stage all changes
+:: Stage all changes (from the project root)
 git add .
 
 :: Commit with the current date and time as the message

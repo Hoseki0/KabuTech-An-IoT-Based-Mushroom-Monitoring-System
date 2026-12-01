@@ -26,3 +26,7 @@ __pycache__/
 *.pyc
 debug-*.log
 *.log
+/cloudflared.exe
+
+# Arduino IDE compile output
+/hardware/**/build/

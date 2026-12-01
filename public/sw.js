@@ -11,11 +11,11 @@
    Bump CACHE_VERSION whenever you change cached static files.
    ══════════════════════════════════════════════════════════════ */
 
-const CACHE_VERSION = 'v37';
-const STATIC_CACHE  = `kabutech-static-${CACHE_VERSION}`;
-const PAGE_CACHE    = `kabutech-pages-${CACHE_VERSION}`;
-const API_CACHE     = `kabutech-api-${CACHE_VERSION}`;
-const ALL_CACHES    = [STATIC_CACHE, PAGE_CACHE, API_CACHE];
+const CACHE_VERSION = 'v42';
+const STATIC_CACHE = `kabutech-static-${CACHE_VERSION}`;
+const PAGE_CACHE = `kabutech-pages-${CACHE_VERSION}`;
+const API_CACHE = `kabutech-api-${CACHE_VERSION}`;
+const ALL_CACHES = [STATIC_CACHE, PAGE_CACHE, API_CACHE];
 
 // Base path of the app (works on "/" and on XAMPP sub-folders like "/thesis-ui/public/")
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, '');
@@ -108,7 +108,7 @@ self.addEventListener('message', (event) => {
                             return cache.put(data.url, res);
                         }
                     })
-                    .catch(() => {})
+                    .catch(() => { })
             )
         );
     }

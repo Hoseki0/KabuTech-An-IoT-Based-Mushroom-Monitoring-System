@@ -120,7 +120,7 @@
     </table>
 
     <div class="footer">
-        KabuTech IoT Mushroom Monitoring System &bull; Showing {{ count($rows) }} record(s)
+        KabuTech Mushroom Farm Monitoring System &bull; Showing {{ count($rows) }} record(s)
     </div>
 </body>
 </html>

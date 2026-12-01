@@ -2,9 +2,9 @@
  * =============================================================================
  * KABUTECH — SENSOR / MISTING FIRMWARE  (NO CAMERA — ESP32 DEVKIT ONLY)
  * =============================================================================
- * Hardware : Plain ESP32 Dev Module + SHT31 (I2C) + relay on GPIO 5.
- * Sensor   : SHT31  →  SDA=GPIO21, SCL=GPIO22, VCC=3.3V, GND=GND
- * Relay    : GPIO 5 → IN pin. HIGH = misting ON.
+ * Hardware : Plain ESP32 Dev Module + SHT31 (I2C) + relays on GPIO 5, 23, 18, 19.
+ * Sensor   : SHT31  →  SDA=GPIO21 (D21), SCL=GPIO22 (D22), VCC=3.3V, GND=GND
+ * Relay    : GPIO 5 → IN1 pin. HIGH = misting ON.
  * Heat lamp: GPIO 19 → relay IN pin. HIGH = light ON (warms grow area
  *            when temperature falls below the ideal minimum).
  *
@@ -14,7 +14,7 @@
  *
  * Libraries (install via Arduino Library Manager):
  *   Adafruit SHT31, Adafruit Unified Sensor, Wire,
- *   ArduinoJson (v6), WiFiManager (tzapu), ArduinoOTA (built-in)
+ *   ArduinoJson, WiFiManager (tzapu), ArduinoOTA (built-in)
  *
  * OTA password: kabutech
  *   Tools → Port → "kabutech-esp32 at <IP>"  (same LAN as the PC)
@@ -26,6 +26,8 @@
 #endif
 
 #include <WiFi.h>
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
 #if ENABLE_OTA
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -43,13 +45,16 @@
 // ---------------------------------------------------------------------------
 // Enter your Wi-Fi name & password below for direct connection.
 // If left empty (""), it will use the WiFiManager portal "KABUTECH-ESP32-SETUP".
-const char *WIFI_SSID     = "Converge_2.4GHz_7JcC";
-const char *WIFI_PASSWORD = "tAt6ZPVW";
+const char *WIFI_SSID     = "Deans_Office_5G_EXT";
+const char *WIFI_PASSWORD = "D3@ns0ffice.5G@2026";
 
 static char BASE_URL[128] =
-    "https://winteriest-nannie-nonpathologic.ngrok-free.dev";
+    "https://place-backgrounds-herbs-continually.trycloudflare.com";
 static const char *FALLBACK_LAN_URLS[] = {
-    "http://192.168.1.64:8000",
+    "https://place-backgrounds-herbs-continually.trycloudflare.com",
+    "http://192.168.0.142:8000",
+    "http://192.168.0.141:8000",
+    "http://10.198.153.23:8000",
     "http://192.168.100.8:8000",
 };
 
@@ -79,9 +84,9 @@ const char *PING_URL = "/api/ping";
 // Hysteresis: light turns ON below temp_min, OFF once temp >= temp_min + this
 const float HEAT_LIGHT_HYSTERESIS_C = 1.0f;
 
-// Send sensor reading every 5 seconds, but poll manual relay commands every 1.2 seconds for instant response
+// Send sensor reading every 5 seconds, and poll manual relay commands every 2 seconds over HTTPS tunnel
 const uint32_t UPDATE_INTERVAL_MS = 5000;
-const uint32_t CONTROL_POLL_INTERVAL_MS = 1200;
+const uint32_t CONTROL_POLL_INTERVAL_MS = 2000;
 static uint32_t lastControlPollTick = 0;
 
 // BOOT button – hold ~3 s on power-up to erase saved Wi-Fi
@@ -174,9 +179,61 @@ static uint64_t mistingTotalMs = 0;
 static uint32_t mistingLastBurstMs = 0;
 
 // ---------------------------------------------------------------------------
-// SENSOR
+// SENSOR & PERSISTENT NETWORK CLIENTS (kept off loopTask stack for mbedTLS)
 // ---------------------------------------------------------------------------
 Adafruit_SHT31 sht31 = Adafruit_SHT31();
+static bool sht31Ready = false;
+static bool sht31SwappedPins = false;
+static WiFiClient sharedPlainClient;
+static WiFiClientSecure sharedSecureClient;
+static HTTPClient sharedHttp;
+static StaticJsonDocument<384> postDoc;
+static StaticJsonDocument<1024> statusDoc;
+
+static bool tryInitSht31() {
+  // 1. Check raw pin state before I2C init (detects solder short to GND)
+  Wire.end();
+  pinMode(21, INPUT_PULLUP);
+  pinMode(22, INPUT_PULLUP);
+  delay(10);
+  int sdaLevel = digitalRead(21);
+  int sclLevel = digitalRead(22);
+
+  // 2. Standard wiring: SDA = GPIO 21 (D21), SCL = GPIO 22 (D22)
+  Wire.setPins(21, 22);
+  Wire.begin(21, 22, 50000); // 50 kHz clock is extra tolerant of solder joint resistance
+  delay(40);
+  if (sht31.begin(0x44) || sht31.begin(0x45)) {
+    Wire.setClock(50000);
+    sht31Ready = true;
+    sht31SwappedPins = false;
+    Serial.println("  ✓ SHT31 detected on SDA=D21, SCL=D22!");
+    return true;
+  }
+
+  // 3. Auto-fallback if SDA and SCL jumper wires are swapped (SDA=D22, SCL=D21)
+  Wire.end();
+  Wire.setPins(22, 21);
+  Wire.begin(22, 21, 50000);
+  delay(40);
+  if (sht31.begin(0x44) || sht31.begin(0x45)) {
+    Wire.setClock(50000);
+    sht31Ready = true;
+    sht31SwappedPins = true;
+    Serial.println("  ✓ SHT31 detected with swapped pins (SDA=D22, SCL=D21)!");
+    return true;
+  }
+
+  // Restore default SDA=21, SCL=22 and print exact physical pin diagnosis
+  Wire.end();
+  Wire.setPins(21, 22);
+  Wire.begin(21, 22, 50000);
+  sht31Ready = false;
+  Serial.printf("  ! SHT31 I2C no reply (D21/SDA=%s, D22/SCL=%s) — check Pin 3 (SCL) solder joint on SHT31!\n",
+                sdaLevel ? "HIGH-OK" : "LOW-SHORTED",
+                sclLevel ? "HIGH-OK" : "LOW-SHORTED");
+  return false;
+}
 
 // ---------------------------------------------------------------------------
 // TIMING
@@ -226,6 +283,8 @@ static String buildUrl(const char *path) {
 }
 
 static void addTunnelHeaders(HTTPClient &http, bool jsonBody) {
+  http.addHeader("User-Agent", "KabuTech-ESP32/2.0");
+  http.addHeader("Accept", "application/json");
   if (jsonBody)
     http.addHeader("Content-Type", "application/json");
   if (strstr(BASE_URL, "ngrok") != nullptr)
@@ -257,11 +316,9 @@ static bool parseHttpOrigin(String &host, uint16_t &port, bool &https) {
   return host.length() > 0;
 }
 
-static void apiHttpBegin(HTTPClient &http, WiFiClient &wc,
-                         WiFiClientSecure &wcs, const char *uriPath) {
-  String path = String(uriPath);
-  if (!path.startsWith("/"))
-    path = "/" + path;
+static void apiHttpBegin(HTTPClient &http, const char *uriPath) {
+  http.end();
+  http.setReuse(false);
   String host;
   uint16_t port = 80;
   bool tls = false;
@@ -270,13 +327,14 @@ static void apiHttpBegin(HTTPClient &http, WiFiClient &wc,
     return;
   }
   if (tls) {
-    wcs.setInsecure();
-    wcs.setTimeout(30000);
-    http.begin(wcs, host, port, path, true);
+    sharedSecureClient.stop();
+    sharedSecureClient.setInsecure();
+    sharedSecureClient.setHandshakeTimeout(15);
+    http.begin(sharedSecureClient, buildUrl(uriPath));
     return;
   }
-  wc.setTimeout(30000);
-  http.begin(wc, host, port, path, false);
+  sharedPlainClient.stop();
+  http.begin(sharedPlainClient, buildUrl(uriPath));
 }
 
 // ---------------------------------------------------------------------------
@@ -450,40 +508,37 @@ static bool postSensorData(float temperature, float humidity, bool misting) {
   if (WiFi.status() != WL_CONNECTED)
     return false;
 
-  StaticJsonDocument<256> doc;
-  doc["temperature"] = temperature;
-  doc["humidity"] = humidity;
-  doc["misting_system"] = misting;
-  doc["fan_system"] = fanStatus;
-  doc["cooler_system"] = coolerStatus;
-  doc["active_low_v2"] = true;
-  doc["wifi_rssi"] = WiFi.RSSI();
-  doc["misting_source"] = mistingSource;
-  doc["misting_reason"] = mistingReason;
-  doc["misting_total_ms"] = (uint32_t)mistingTotalMs;
-  doc["misting_last_burst_ms"] = mistingLastBurstMs;
+  postDoc.clear();
+  postDoc["temperature"] = temperature;
+  postDoc["humidity"] = humidity;
+  postDoc["misting_system"] = misting;
+  postDoc["fan_system"] = fanStatus;
+  postDoc["cooler_system"] = coolerStatus;
+  postDoc["active_low_v2"] = true;
+  postDoc["wifi_rssi"] = WiFi.RSSI();
+  postDoc["misting_source"] = mistingSource;
+  postDoc["misting_reason"] = mistingReason;
+  postDoc["misting_total_ms"] = (uint32_t)mistingTotalMs;
+  postDoc["misting_last_burst_ms"] = mistingLastBurstMs;
 
   String payload;
-  serializeJson(doc, payload);
+  serializeJson(postDoc, payload);
 
-  for (int attempt = 0; attempt < 4; attempt++) {
+  for (int attempt = 0; attempt < 3; attempt++) {
     if (WiFi.status() != WL_CONNECTED)
       return false;
     if (attempt > 0) {
-      Serial.printf("  POST retry %d/4\n", attempt + 1);
-      delay(350 * attempt);
+      Serial.printf("  POST retry %d/3\n", attempt + 1);
+      delay(400 * attempt);
     }
 
-    HTTPClient http;
-    WiFiClient wc;
-    WiFiClientSecure wcs;
-    apiHttpBegin(http, wc, wcs, POST_SENSOR_URL);
-    addTunnelHeaders(http, true);
-    http.setConnectTimeout(20000);
-    http.setTimeout(20000);
-    const int code = http.POST(payload);
-    http.getString();
-    http.end();
+    apiHttpBegin(sharedHttp, POST_SENSOR_URL);
+    addTunnelHeaders(sharedHttp, true);
+    sharedHttp.setConnectTimeout(15000);
+    sharedHttp.setTimeout(15000);
+    const int code = sharedHttp.POST(payload);
+    sharedHttp.getString();
+    sharedHttp.end();
     Serial.printf("  POST /api/sensor-data -> %d\n", code);
     if (code > 0)
       return (code == 200 || code == 201);
@@ -500,19 +555,17 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
 
   int code = -1;
   String body;
-  for (int attempt = 0; attempt < 3; attempt++) {
+  for (int attempt = 0; attempt < 2; attempt++) {
     if (attempt > 0)
-      delay(250 * attempt);
-    HTTPClient http;
-    WiFiClient wc;
-    WiFiClientSecure wcs;
-    apiHttpBegin(http, wc, wcs, MISTING_STATUS_URL);
-    addTunnelHeaders(http, false);
-    http.setConnectTimeout(20000);
-    http.setTimeout(20000);
-    code = http.GET();
-    body = http.getString();
-    http.end();
+      delay(300);
+    apiHttpBegin(sharedHttp, MISTING_STATUS_URL);
+    addTunnelHeaders(sharedHttp, false);
+    sharedHttp.setConnectTimeout(12000);
+    sharedHttp.setTimeout(12000);
+    code = sharedHttp.GET();
+    if (code == 200)
+      body = sharedHttp.getString();
+    sharedHttp.end();
     if (code == 200)
       break;
   }
@@ -521,30 +574,30 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
   if (code != 200)
     return false;
 
-  StaticJsonDocument<1024> doc;
-  if (deserializeJson(doc, body))
+  statusDoc.clear();
+  if (deserializeJson(statusDoc, body))
     return false;
-  if (!doc.containsKey("desired_on"))
+  if (!statusDoc.containsKey("desired_on"))
     return false;
 
-  *outOn = doc["desired_on"].as<bool>();
+  *outOn = statusDoc["desired_on"].as<bool>();
   *outIsAuto = true;
-  if (doc.containsKey("desired_mode")) {
-    const char *mode = doc["desired_mode"].as<const char *>();
+  if (statusDoc.containsKey("desired_mode")) {
+    const char *mode = statusDoc["desired_mode"].as<const char *>();
     *outIsAuto = (mode && strcmp(mode, "auto") == 0);
   }
   mistingServerDesiredOn = *outOn;
   mistingAutoMode = *outIsAuto;
 
   // Profile (incubation vs fruiting)
-  if (doc.containsKey("desired_profile")) {
-    const char *prof = doc["desired_profile"].as<const char *>();
+  if (statusDoc.containsKey("desired_profile")) {
+    const char *prof = statusDoc["desired_profile"].as<const char *>();
     autoIncubation = (prof && strcmp(prof, "incubation") == 0);
   }
 
   // Mushroom species key
-  if (doc.containsKey("mushroom_type")) {
-    const char *key = doc["mushroom_type"].as<const char *>();
+  if (statusDoc.containsKey("mushroom_type")) {
+    const char *key = statusDoc["mushroom_type"].as<const char *>();
     if (key) {
       size_t idx = findProfileIdx(key);
       if (idx != activeProfileIdx) {
@@ -557,8 +610,8 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
 
   // Server-supplied temp/hum targets (override local profile)
   serverTargetsValid = false;
-  if (doc.containsKey("targets") && doc["targets"].is<JsonObject>()) {
-    JsonObject t = doc["targets"];
+  if (statusDoc.containsKey("targets") && statusDoc["targets"].is<JsonObject>()) {
+    JsonObject t = statusDoc["targets"];
     float tmin = t["temp_min"] | -999.0f;
     float tmax = t["temp_max"] | -999.0f;
     float hmin = t["hum_min"] | -999.0f;
@@ -574,18 +627,18 @@ static bool pollMistingStatus(bool *outOn, bool *outIsAuto) {
   }
 
   // Separate Fan override (IN2 / GPIO 23) from /api/misting/status
-  if (doc.containsKey("fan_desired_on"))
-    fanServerDesiredOn = doc["fan_desired_on"].as<bool>();
-  if (doc.containsKey("fan_desired_mode")) {
-    const char *fm = doc["fan_desired_mode"].as<const char *>();
+  if (statusDoc.containsKey("fan_desired_on"))
+    fanServerDesiredOn = statusDoc["fan_desired_on"].as<bool>();
+  if (statusDoc.containsKey("fan_desired_mode")) {
+    const char *fm = statusDoc["fan_desired_mode"].as<const char *>();
     fanAutoMode = !(fm && strcmp(fm, "manual") == 0);
   }
 
   // Peltier Cooler override (IN3 / GPIO 18) from /api/misting/status
-  if (doc.containsKey("cooler_desired_on"))
-    coolerServerDesiredOn = doc["cooler_desired_on"].as<bool>();
-  if (doc.containsKey("cooler_desired_mode")) {
-    const char *cm = doc["cooler_desired_mode"].as<const char *>();
+  if (statusDoc.containsKey("cooler_desired_on"))
+    coolerServerDesiredOn = statusDoc["cooler_desired_on"].as<bool>();
+  if (statusDoc.containsKey("cooler_desired_mode")) {
+    const char *cm = statusDoc["cooler_desired_mode"].as<const char *>();
     coolerAutoMode = !(cm && strcmp(cm, "manual") == 0);
   }
 
@@ -622,17 +675,24 @@ static void maybeClearSavedWiFi() {
 }
 
 static void applyReliableDns() {
-  // Force Cloudflare (1.1.1.1) and Google (8.8.8.8) DNS so routers that block
-  // IPv4 A-records for *.ngrok-free.dev (like 192.168.1.1) never break API calls
-  WiFi.config(WiFi.localIP(), WiFi.gatewayIP(), WiFi.subnetMask(),
-              IPAddress(1, 1, 1, 1), IPAddress(8, 8, 8, 8));
+  // Keep router gateway DNS as primary (works on campus/guest Wi-Fi that blocks external UDP 53)
+  // and set Cloudflare (1.1.1.1) as backup DNS (works on home ISPs that block tunnel domains).
+  IPAddress gw = WiFi.gatewayIP();
+  if (gw != IPAddress(0, 0, 0, 0)) {
+    WiFi.STA.dnsIP(0, gw);
+    WiFi.STA.dnsIP(1, IPAddress(1, 1, 1, 1));
+  } else {
+    WiFi.STA.dnsIP(0, IPAddress(1, 1, 1, 1));
+    WiFi.STA.dnsIP(1, IPAddress(8, 8, 8, 8));
+  }
 }
 
 static void connectWiFiWithPortal() {
   normalizeBaseUrl();
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
-  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  // Lower TX power from 19.5dBm to 11dBm to prevent 3.3V USB/DHT11 current-spike brownout resets
+  WiFi.setTxPower(WIFI_POWER_11dBm);
 
   // If WIFI_SSID is typed in the code, connect directly first:
   if (strlen(WIFI_SSID) > 0) {
@@ -648,6 +708,8 @@ static void connectWiFiWithPortal() {
       applyReliableDns();
       Serial.print("✓ Wi-Fi connected (Direct mode). IP: ");
       Serial.println(WiFi.localIP());
+      Serial.print("  DNS: ");
+      Serial.println(WiFi.dnsIP(0));
       Serial.print("  RSSI: ");
       Serial.print(WiFi.RSSI());
       Serial.println(" dBm");
@@ -751,15 +813,12 @@ static bool pingUrlWorks(const char *candidateBase) {
   for (int i = 0; i < 2; i++) {
     if (i > 0)
       delay(300);
-    HTTPClient http;
-    WiFiClient wc;
-    WiFiClientSecure wcs;
-    apiHttpBegin(http, wc, wcs, PING_URL);
-    addTunnelHeaders(http, false);
-    http.setConnectTimeout(6000);
-    http.setTimeout(6000);
-    const int code = http.GET();
-    http.end();
+    apiHttpBegin(sharedHttp, PING_URL);
+    addTunnelHeaders(sharedHttp, false);
+    sharedHttp.setConnectTimeout(12000);
+    sharedHttp.setTimeout(12000);
+    const int code = sharedHttp.GET();
+    sharedHttp.end();
     Serial.printf("  GET %s/api/ping -> %d\n", BASE_URL, code);
     if (code == 200) {
       ok = true;
@@ -795,34 +854,26 @@ static void testLaravelReachable() {
 // ===========================================================================
 // SETUP
 // ===========================================================================
+// Give loopTask 16 KB stack (placed after structs so Arduino auto-prototypes see MushroomProfile)
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);
+
 void setup() {
+  // Prevent transient 3.3V USB voltage dips during Wi-Fi RF calibration from triggering a reset loop
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
+
   Serial.begin(115200);
   delay(1000);
 
   Serial.println("\n========================================");
   Serial.println(" KABUTECH — SENSOR NODE (esp32.ino)");
   Serial.println(" Board : ESP32 DevKit");
-  Serial.println(" Sensor: SHT31  (SDA=21, SCL=22)");
-  Serial.println(" Relay : GPIO 5  (HIGH=misting ON)");
+  Serial.println(" Sensor: SHT31  (SDA=D21, SCL=D22, VCC=3V3, GND=GND)");
+  Serial.println(" Relay : GPIO 5 (Misting), GPIO 23 (Fan), GPIO 18 (Cooler)");
   Serial.println("========================================\n");
 
-  // --- SHT31 ---
-  Wire.begin();
-  delay(100);
+  // --- SHT31 (non-blocking + auto-detects swapped SDA/SCL & pin levels) ---
   Serial.println("Initializing SHT31...");
-  if (!sht31.begin(0x44)) {
-    Serial.println("  0x44 not found, trying 0x45...");
-    if (!sht31.begin(0x45)) {
-      Serial.println(
-          "ERROR: SHT31 not found!\n"
-          "  Check wiring: VCC->3.3V, GND->GND, SDA->GPIO21, SCL->GPIO22");
-      while (1)
-        delay(1000);
-    }
-    Serial.println("  ✓ SHT31 at 0x45");
-  } else {
-    Serial.println("  ✓ SHT31 at 0x44");
-  }
+  tryInitSht31();
 
   // --- Relay ---
   pinMode(RELAY_PIN, OUTPUT);
@@ -901,7 +952,7 @@ void loop() {
   static uint32_t lastHeaterOffMs = 0;
   static float lastAmbientTemp = NAN;
 
-  if (shtHeaterActive) {
+  if (shtHeaterActive && sht31Ready) {
     // Turn off internal heater after 1 cycle and let the die cool before reading
     sht31.heater(false);
     shtHeaterActive = false;
@@ -910,13 +961,15 @@ void loop() {
     delay(400);
   }
 
-  // Small settle delay before I2C read — if relay just fired in the
-  // previous cycle its noise can corrupt I2C and give NaN readings.
   delay(150);
-  float temperature = sht31.readTemperature();
-  float humidity = sht31.readHumidity();
+  if (!sht31Ready) {
+    tryInitSht31();
+  }
+  float temperature = sht31Ready ? sht31.readTemperature() : NAN;
+  float humidity = sht31Ready ? sht31.readHumidity() : NAN;
   if (isnan(temperature) || isnan(humidity)) {
-    Serial.println("[SENSOR] Read failed — check SHT31 wiring!");
+    Serial.println("[SENSOR] SHT31 read failed — check SHT31 wiring (relays still active via fast poll)!");
+    sht31Ready = false;
     return;
   }
 
@@ -1052,8 +1105,16 @@ void loop() {
   }
 
   // --- POST sensor reading (after relay state is applied) ---
+  static uint8_t consecutiveSendFails = 0;
   bool ok = postSensorData(temperature, humidity, mistingStatus);
   Serial.println(ok ? "  [API] Data sent OK" : "  [API] Send failed");
+  if (ok) {
+    consecutiveSendFails = 0;
+  } else if (++consecutiveSendFails >= 2) {
+    consecutiveSendFails = 0;
+    Serial.println("  [AUTO-FAILOVER] Server unreachable — searching LAN & Tunnel URLs...");
+    testLaravelReachable();
+  }
 
   // --- Apply heat mat / light (warms below min temp OR gently dehumidifies when hum > max and temp is safe) ---
   handleHeatLight(temperature, humidity);

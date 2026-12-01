@@ -93,7 +93,7 @@ class ExportController extends Controller
             $box = $request->query('box_id', 'all');
             $parts[] = 'Box: ' . ($box === 'all' ? 'All' : strtoupper(str_replace('_', ' ', $box)));
             $source = strtolower((string) $request->query('source', 'all'));
-            $parts[] = 'Source: ' . ($source === 'manual' ? 'Manual Entries' : (($source === 'auto' || $source === 'automatic') ? 'Automatic (IoT)' : 'All Readings'));
+            $parts[] = 'Source: ' . ($source === 'manual' ? 'Manual Entries' : (($source === 'auto' || $source === 'automatic') ? 'Automatic' : 'All Readings'));
         }
         $start = $request->query('start_date');
         $end = $request->query('end_date');
@@ -161,7 +161,7 @@ class ExportController extends Controller
                     fputcsv($handle, [
                         $row->id,
                         $row->box_id ?? 'box_a',
-                        $row->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic (IoT)',
+                        $row->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic',
                         $row->temperature,
                         $row->humidity,
                         $row->wifi_rssi,
@@ -187,7 +187,7 @@ class ExportController extends Controller
         $rows = $records->map(fn ($r) => [
             $r->id,
             $r->box_id ?? 'box_a',
-            $r->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic (IoT)',
+            $r->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic',
             $r->temperature !== null ? round((float) $r->temperature, 2) : null,
             $r->humidity !== null ? round((float) $r->humidity, 2) : null,
             $r->misting_system ? 'ON' : 'OFF',
@@ -226,7 +226,7 @@ class ExportController extends Controller
         $rows = $records->map(fn ($r) => [
             $r->recorded_at ? $r->recorded_at->timezone('Asia/Manila')->format('M d, Y g:i A') : '--',
             strtoupper(str_replace('_', ' ', $r->box_id ?? 'box_a')),
-            $r->misting_reason === 'manual_entry' ? 'Manual' : 'Auto (IoT)',
+            $r->misting_reason === 'manual_entry' ? 'Manual' : 'Automatic',
             $r->temperature !== null ? number_format((float) $r->temperature, 1) : '--',
             $r->humidity !== null ? number_format((float) $r->humidity, 1) : '--',
             $r->misting_system ? 'ON' : 'OFF',

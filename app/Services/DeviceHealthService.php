@@ -57,20 +57,20 @@ final class DeviceHealthService
     private function checkOffline(?SensorData $latest): bool
     {
         if (!$latest || !$latest->recorded_at) {
-            return $this->problem('esp32_offline', 'ESP32 sensor node offline',
-                'No sensor readings have been received yet. Check that the ESP32 is powered on and connected to Wi-Fi.');
+            return $this->problem('esp32_offline', 'Sensor readings paused',
+                'No sensor readings have been received yet. Make sure the chamber sensor unit is powered on.');
         }
 
         $age = now()->diffInSeconds($latest->recorded_at, true);
         if ($age > self::OFFLINE_AFTER_SECONDS) {
             $mins = (int) round($age / 60);
             $last = Carbon::parse($latest->recorded_at)->timezone('Asia/Manila')->format('M d, g:i A');
-            return $this->problem('esp32_offline', 'ESP32 sensor node offline',
-                "No readings for {$mins} min (last seen {$last}). Check power, Wi-Fi, and that the server URL is reachable.");
+            return $this->problem('esp32_offline', 'Sensor readings paused',
+                "No new readings for {$mins} min (last reading {$last}). Check chamber power.");
         }
 
-        return $this->resolved('esp32_offline', 'ESP32 sensor node back online',
-            'Sensor readings are being received again.');
+        return $this->resolved('esp32_offline', 'Sensor readings active',
+            'Automatic chamber readings are arriving normally.');
     }
 
     private function checkSensorFault(): bool
@@ -85,20 +85,20 @@ final class DeviceHealthService
 
         $reason = null;
         if ($temps->isEmpty() || $hums->isEmpty()) {
-            $reason = 'The SHT31 is sending empty readings.';
+            $reason = 'The chamber sensor sent empty readings.';
         } elseif ($temps->contains(fn ($t) => $t < -10 || $t > 60) || $hums->contains(fn ($h) => $h < 0 || $h > 100)) {
-            $reason = 'The SHT31 reported impossible values (check wiring on SDA GPIO 21 / SCL GPIO 22).';
+            $reason = 'The chamber sensor reported unusual values — check the sensor placement and cable.';
         } elseif ($hums->every(fn ($h) => $h >= 99.9)) {
-            $reason = 'Humidity has been stuck at 100% for the last minute — the sensor may be wet or covered by misting spray.';
+            $reason = 'Humidity has been at 100% for the last minute — the sensor may have mist water on it.';
         } elseif ($temps->unique()->count() === 1 && $hums->unique()->count() === 1) {
-            $reason = 'Temperature and humidity have not changed at all for the last 12 readings — the sensor may be frozen.';
+            $reason = 'Temperature and humidity have not changed for the last 12 readings.';
         }
 
         if ($reason) {
-            return $this->problem('sensor_fault', 'SHT31 sensor problem detected', $reason);
+            return $this->problem('sensor_fault', 'Check chamber sensor', $reason);
         }
 
-        return $this->resolved('sensor_fault', 'SHT31 sensor readings normal',
+        return $this->resolved('sensor_fault', 'Chamber sensor normal',
             'Temperature and humidity readings look healthy again.');
     }
 
@@ -129,8 +129,8 @@ final class DeviceHealthService
 
         if ($recent->every(fn ($v) => (bool) $v !== $expected)) {
             $want = $expected ? 'ON' : 'OFF';
-            return $this->problem($key, "{$label} not responding",
-                "Dashboard set it to {$want} (Manual), but the ESP32 keeps reporting the opposite. Check the relay wiring (COM/NO) and power.");
+            return $this->problem($key, "{$label} check needed",
+                "Set to {$want} in Manual mode, but the switch has not updated yet. Check chamber power.");
         }
 
         return $this->resolved($key, "{$label} responding", "{$label} is following commands again.");
@@ -140,11 +140,11 @@ final class DeviceHealthService
     {
         $avg = SensorData::latest('recorded_at')->take(12)->whereNotNull('wifi_rssi')->pluck('wifi_rssi')->avg();
         if ($avg !== null && $avg < self::WEAK_RSSI_DBM) {
-            return $this->problem('weak_wifi', 'Weak Wi-Fi signal on ESP32',
-                sprintf('Average signal is %d dBm. Move the router closer to the incubator to avoid dropped readings.', (int) $avg));
+            return $this->problem('weak_wifi', 'Weak wireless signal',
+                'Move the Wi-Fi router closer to the mushroom chamber for steadier readings.');
         }
 
-        return $this->resolved('weak_wifi', 'ESP32 Wi-Fi signal recovered', 'Wi-Fi signal strength is back to normal.');
+        return $this->resolved('weak_wifi', 'Wireless signal normal', 'Signal strength is back to normal.');
     }
 
     private function checkCamera(): bool
@@ -172,11 +172,11 @@ final class DeviceHealthService
         }
 
         if (!$online) {
-            return $this->problem('camera_offline', 'ESP32-CAM offline',
-                "The camera at {$host} is not responding. Check its 5V power and Wi-Fi, and update ESP32_CAM_STREAM_URL in .env if its IP changed.");
+            return $this->problem('camera_offline', 'Chamber camera unavailable',
+                'The chamber camera is not responding right now. Check that the camera is powered on.');
         }
 
-        return $this->resolved('camera_offline', 'ESP32-CAM back online', 'The live camera is reachable again.');
+        return $this->resolved('camera_offline', 'Chamber camera active', 'The live chamber camera is available again.');
     }
 
     /** Record a problem; notify on first detection and then every REMIND_EVERY_SECONDS. */

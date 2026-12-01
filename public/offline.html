@@ -82,11 +82,11 @@
 <body>
     <div class="card">
         <img src="images/mushroom-logo.jpg" alt="Fiona's Mushroom Farm" class="logo">
-        <div class="icon"><i class="fas fa-wifi-slash"></i><i class="fas fa-wifi" style="display:none"></i></div>
-        <h1>You're offline</h1>
-        <p>The monitoring system can't be reached right now. Check your Wi-Fi connection — this page will reload automatically once you're back online.</p>
-        <button type="button" onclick="retryConnection()"><i class="fas fa-rotate-right"></i>&nbsp; Try again</button>
-        <div class="status" id="status">Checking connection…</div>
+        <div class="icon"><i class="fas fa-cloud"></i><i class="fas fa-wifi" style="display:none"></i></div>
+        <h1>Page Unavailable</h1>
+        <p>Unable to open the farm dashboard right now. Please check your internet access or tap below to refresh.</p>
+        <button type="button" onclick="retryConnection()"><i class="fas fa-rotate-right"></i>&nbsp; Refresh</button>
+        <div class="status" id="status">Waiting to refresh…</div>
     </div>
     <script>
         function retryConnection() {

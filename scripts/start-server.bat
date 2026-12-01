@@ -1,6 +1,6 @@
 @echo off
 title KabuTech Mushroom Monitoring - Laravel API Server
-cd /d "%~dp0"
+cd /d "%~dp0.."
 echo.
 echo ===================================================
 echo   KabuTech IoT Mushroom Monitoring API Server
