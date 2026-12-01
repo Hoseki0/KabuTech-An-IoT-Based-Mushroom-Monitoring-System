@@ -44,6 +44,11 @@ Route::middleware('auth.any')->group(function () {
     Route::get('/api/grow-settings', [GrowSettingsController::class, 'show']);
     Route::put('/api/grow-settings', [GrowSettingsController::class, 'update']);
 
+    // Dynamic Mushroom Varieties & System Branding / Range Settings API
+    Route::get('/api/mushroom-types',  [AdminController::class, 'getMushroomTypes']);
+    Route::get('/api/system-settings', [AdminController::class, 'getSystemSettings']);
+    Route::post('/api/system-settings',[AdminController::class, 'updateSystemSettings']);
+
     // Predictive Analysis & Weather Forecast API
     Route::get('/api/prediction/harvest',       [GrowSettingsController::class, 'getHarvestPrediction']);
     Route::get('/api/prediction/analysis',      [GrowSettingsController::class, 'getPredictiveAnalysis']);
@@ -96,15 +101,31 @@ Route::middleware('auth.any')->group(function () {
 
     Route::middleware('admin')->group(function () {
         Route::get('/admin', [AdminController::class, 'index'])->name('admin.index');
+        Route::post('/admin/users', [AdminController::class, 'storeAccount'])->name('admin.users.store');
+        Route::put('/admin/users/{user}', [AdminController::class, 'updateAccount'])->name('admin.users.update');
+        Route::patch('/admin/users/{user}/toggle-active', [AdminController::class, 'toggleActive'])->name('admin.users.toggle-active');
+        Route::post('/admin/users/{user}/reset-password', [AdminController::class, 'resetPassword'])->name('admin.users.reset-password');
         Route::patch('/admin/users/{user}/verify', [AdminController::class, 'verify'])->name('admin.users.verify');
         Route::delete('/admin/users/{user}', [AdminController::class, 'destroyUser'])->name('admin.users.destroy');
+
+        // Mushroom Varieties (Admin Only)
+        Route::post('/admin/mushrooms', [AdminController::class, 'storeMushroomType'])->name('admin.mushrooms.store');
+        Route::delete('/admin/mushrooms/{id}', [AdminController::class, 'archiveMushroomType'])->name('admin.mushrooms.archive');
+        Route::post('/api/mushroom-types', [AdminController::class, 'storeMushroomType']);
+        Route::delete('/api/mushroom-types/{id}', [AdminController::class, 'archiveMushroomType']);
+
+        // System Branding, Logo & Climate Ranges
+        Route::post('/admin/settings', [AdminController::class, 'updateSystemSettings'])->name('admin.settings.update');
+
+        // Archive Restore
+        Route::post('/admin/archive/{type}/{id}/restore', [AdminController::class, 'restoreArchived'])->name('admin.archive.restore');
 
         // Data Retention Policy
         Route::get('/admin/retention',        [RetentionController::class, 'index'])->name('admin.retention.index');
         Route::post('/admin/retention',       [RetentionController::class, 'update'])->name('admin.retention.update');
         Route::post('/admin/retention/prune', [RetentionController::class, 'prune'])->name('admin.retention.prune');
 
-        // Farm & Hardware Inventory (Admin Panel)
+        // Farm & Harvested Mushroom Inventory (Admin Panel)
         Route::post('/admin/inventory',        [AdminController::class, 'storeInventory'])->name('admin.inventory.store');
         Route::delete('/admin/inventory/{id}', [AdminController::class, 'destroyInventory'])->name('admin.inventory.destroy');
     });

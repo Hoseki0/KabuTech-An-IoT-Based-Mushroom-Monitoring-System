@@ -11,7 +11,10 @@ class EnsureUserIsAdmin
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! Auth::guard('admin')->check()) {
+        $isAdminGuard = Auth::guard('admin')->check();
+        $isWebAdmin   = Auth::guard('web')->check() && Auth::guard('web')->user()?->isAdmin();
+
+        if (! $isAdminGuard && ! $isWebAdmin) {
             abort(403, 'Administrator access required.');
         }
 

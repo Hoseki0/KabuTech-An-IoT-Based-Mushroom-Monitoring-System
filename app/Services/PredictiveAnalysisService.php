@@ -213,7 +213,7 @@ class PredictiveAnalysisService
      */
     public static function clearCache(): void
     {
-        foreach (MushroomSpeciesCatalog::KEYS as $key) {
+        foreach (MushroomSpeciesCatalog::keys() as $key) {
             Cache::forget(self::CACHE_KEY_PREFIX . $key);
         }
         Cache::forget(self::WEATHER_CACHE_KEY);

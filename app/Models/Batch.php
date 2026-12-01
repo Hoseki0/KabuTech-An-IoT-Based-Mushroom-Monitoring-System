@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Batch extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'batch_code',
@@ -23,9 +24,9 @@ class Batch extends Model
     ];
 
     protected $casts = [
-        'bag_count' => 'integer',
-        'inoculation_date' => 'date',
-        'fruiting_start_date' => 'date',
+        'bag_count'             => 'integer',
+        'inoculation_date'      => 'date',
+        'fruiting_start_date'   => 'date',
         'expected_harvest_date' => 'date',
     ];
 }

@@ -4,16 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BoxSetting extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     protected $fillable = [
         'box_id',
         'name',
         'mushroom_type',
         'stage',
+        'fruiting_locked',
         'temp_min',
         'temp_max',
         'hum_min',
@@ -22,9 +24,10 @@ class BoxSetting extends Model
     ];
 
     protected $casts = [
-        'temp_min' => 'decimal:2',
-        'temp_max' => 'decimal:2',
-        'hum_min' => 'decimal:2',
-        'hum_max' => 'decimal:2',
+        'fruiting_locked' => 'boolean',
+        'temp_min'        => 'decimal:2',
+        'temp_max'        => 'decimal:2',
+        'hum_min'         => 'decimal:2',
+        'hum_max'         => 'decimal:2',
     ];
 }

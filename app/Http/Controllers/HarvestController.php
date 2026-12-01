@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\HarvestLog;
 use App\Models\SensorData;
+use App\Models\User;
 use App\Services\MushroomSpeciesCatalog;
 use App\Services\PredictiveAnalysisService;
 use Illuminate\Http\JsonResponse;
@@ -11,20 +12,18 @@ use Illuminate\Http\Request;
 
 class HarvestController extends Controller
 {
-    /** Get all harvest logs + summary statistics */
+    /** Get all harvest logs + summary statistics + distinct farmer list */
     public function index(): JsonResponse
     {
-        $logs = HarvestLog::orderBy('harvested_at', 'desc')->get();
+        $logs = HarvestLog::orderBy('harvested_at', 'desc')->orderBy('id', 'desc')->get();
 
         $totalWeightGrams = $logs->sum('weight_grams');
         $totalWeightKg    = round($totalWeightGrams / 1000, 2);
         $totalFlushes     = $logs->count();
 
-        // Calculate average biological efficiency
         $logsWithBe = $logs->whereNotNull('biological_efficiency');
         $avgBe      = $logsWithBe->count() > 0 ? round($logsWithBe->avg('biological_efficiency'), 1) : 0;
 
-        // Species harvest breakdown
         $speciesBreakdown = $logs->groupBy('mushroom_type')->map(function ($group) {
             return [
                 'total_weight_grams' => $group->sum('weight_grams'),
@@ -33,12 +32,18 @@ class HarvestController extends Controller
             ];
         });
 
+        $loggedFarmers = $logs->pluck('farmer_name')->filter()->unique()->values()->all();
+        $accountNames  = User::pluck('name')->filter()->unique()->values()->all();
+        $farmersList   = array_values(array_unique(array_merge($loggedFarmers, $accountNames)));
+        sort($farmersList);
+
         return response()->json([
             'success' => true,
+            'farmers' => $farmersList,
             'summary' => [
                 'total_weight_grams' => $totalWeightGrams,
                 'total_weight_kg'    => $totalWeightKg,
-                'total_flushes'     => $totalFlushes,
+                'total_flushes'      => $totalFlushes,
                 'avg_be_percentage'  => $avgBe,
                 'species_breakdown'  => $speciesBreakdown,
             ],
@@ -55,23 +60,28 @@ class HarvestController extends Controller
                 $observedTemp = $log->temperature !== null ? round((float) $log->temperature, 1) : null;
                 $observedHum  = $log->humidity !== null ? round((float) $log->humidity, 1) : null;
 
-                // Climate status relative to optimal species target range
                 $climateStatus = 'optimal';
                 $climateNote   = 'Optimal';
                 if ($observedTemp !== null && ($observedTemp < $tempMin || $observedTemp > $tempMax)) {
-                    $climateStatus = ($observedTemp < $tempMin) ? 'cool' : 'warm';
+                    $climateStatus = 'suboptimal';
                     $climateNote   = ($observedTemp < $tempMin) ? "Cool ({$observedTemp}°C)" : "Warm ({$observedTemp}°C)";
                 } elseif ($observedHum !== null && $observedHum < $humMin) {
-                    $climateStatus = 'dry';
-                    $climateNote   = "Low Hum ({$observedHum}%)";
+                    $climateStatus = 'suboptimal';
+                    $climateNote   = "Low Humidity ({$observedHum}%)";
                 }
+
+                $boxId = BoxSettingController::normalizeBoxId($log->incubator);
 
                 return [
                     'id'                       => $log->id,
                     'batch_id'                 => $log->batch_id,
                     'batch_name'               => $log->batch_name,
-                    'mushroom_type'            => $log->mushroom_type,
-                    'incubator'                => $log->incubator,
+                    'mushroom_type'            => $speciesKey,
+                    'species_label'            => $profile['label'] ?? $speciesKey,
+                    'incubator'                => $boxId,
+                    'greenhouse_code'          => MushroomSpeciesCatalog::greenhouseCode($boxId),
+                    'greenhouse_label'         => MushroomSpeciesCatalog::greenhouseLabel($boxId),
+                    'farmer_name'              => $log->farmer_name ?: 'Farm Grower',
                     'flush_number'             => $log->flush_number,
                     'weight_grams'             => $log->weight_grams,
                     'weight_kg'                => round($log->weight_grams / 1000, 2),
@@ -87,7 +97,7 @@ class HarvestController extends Controller
                     'best_hum_label'           => "{$humMin}–{$humMax} %",
                     'climate_status'           => $climateStatus,
                     'climate_note'             => $climateNote,
-                    'quality'                  => $log->quality,
+                    'quality'                  => $log->quality ?? 'Klase A (Grade A)',
                     'notes'                    => $log->notes,
                     'harvested_at'             => $log->harvested_at ? $log->harvested_at->toIso8601String() : null,
                     'harvested_date_formatted' => $log->harvested_at ? $log->harvested_at->format('M d, Y') : null,
@@ -96,7 +106,7 @@ class HarvestController extends Controller
         ]);
     }
 
-    /** Record a new harvest entry */
+    /** Record a new harvest entry (tracks Farmer Name & Greenhouse A/B/C) */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -104,6 +114,7 @@ class HarvestController extends Controller
             'batch_name'             => 'required|string|max:128',
             'mushroom_type'          => 'required|string|max:64',
             'incubator'              => 'nullable|string|max:32',
+            'farmer_name'            => 'nullable|string|max:128',
             'flush_number'           => 'required|integer|min:1|max:20',
             'weight_grams'           => 'required|numeric|min:0.1',
             'substrate_weight_grams' => 'nullable|numeric|min:0',
@@ -119,13 +130,11 @@ class HarvestController extends Controller
             ? (float) $validated['substrate_weight_grams']
             : null;
 
-        // Auto-calculate Biological Efficiency (% BE = Fresh Mushroom Weight / Substrate Weight * 100)
         $bePercentage = null;
         if ($substrateGrams && $substrateGrams > 0) {
             $bePercentage = round(($weightGrams / $substrateGrams) * 100, 2);
         }
 
-        // If temperature or humidity are omitted, attempt to detect from recent sensor telemetry or species target
         $temp = isset($validated['temperature']) && $validated['temperature'] !== ''
             ? (float) $validated['temperature']
             : null;
@@ -145,33 +154,41 @@ class HarvestController extends Controller
             }
         }
 
+        $currentUser = auth('web')->user() ?? auth('admin')->user();
+        $farmerName  = !empty($validated['farmer_name'])
+            ? trim($validated['farmer_name'])
+            : ($currentUser?->name ?? 'Farm Grower');
+
+        $boxId = BoxSettingController::normalizeBoxId($validated['incubator'] ?? 'box_a');
+
         $log = HarvestLog::create([
-            'batch_id'               => $validated['batch_id'] ?? null,
+            'batch_id'               => $validated['batch_id'] ?? ('ANI-' . strtoupper(substr(uniqid(), -5))),
             'batch_name'             => $validated['batch_name'],
-            'mushroom_type'          => $validated['mushroom_type'],
-            'incubator'              => $validated['incubator'] ?? 'incubator_a',
+            'mushroom_type'          => MushroomSpeciesCatalog::normalizeKey($validated['mushroom_type']),
+            'incubator'              => $boxId,
+            'farmer_name'            => $farmerName,
+            'user_id'                => auth('web')->id(),
             'flush_number'           => $validated['flush_number'],
             'weight_grams'           => $weightGrams,
             'substrate_weight_grams' => $substrateGrams,
             'biological_efficiency'  => $bePercentage,
             'temperature'            => $temp,
             'humidity'               => $hum,
-            'quality'                => $validated['quality'] ?? 'Grade A',
+            'quality'                => $validated['quality'] ?? 'Klase A (Grade A)',
             'notes'                  => $validated['notes'] ?? null,
             'harvested_at'           => isset($validated['harvested_at']) ? $validated['harvested_at'] : now(),
         ]);
 
-        // Refresh predictive analysis cache with latest harvest record
         PredictiveAnalysisService::clearCache();
 
         return response()->json([
             'success' => true,
-            'message' => 'Harvest entry logged successfully and predictive forecast updated',
+            'message' => 'Ani (harvest entry) recorded successfully!',
             'data'    => $log,
         ], 201);
     }
 
-    /** Delete a harvest log entry */
+    /** Soft-archive a harvest log entry (replaces hard delete) */
     public function destroy($id): JsonResponse
     {
         $log = HarvestLog::find($id);
@@ -182,6 +199,6 @@ class HarvestController extends Controller
         $log->delete();
         PredictiveAnalysisService::clearCache();
 
-        return response()->json(['success' => true, 'message' => 'Harvest entry removed']);
+        return response()->json(['success' => true, 'message' => 'Harvest entry moved to Archive']);
     }
 }

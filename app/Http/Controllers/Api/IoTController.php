@@ -187,10 +187,20 @@ class IoTController extends Controller
         $desiredProfile = $row && $row->desired_profile ? (string) $row->desired_profile : 'fruiting';
         $targets = null;
         if ($p) {
-            if ($desiredProfile === 'incubation') {
-                $targets = ['temp_min' => isset($p['incubation_temp_min']) ? (float) $p['incubation_temp_min'] : null, 'temp_max' => isset($p['incubation_temp_max']) ? (float) $p['incubation_temp_max'] : null, 'hum_min' => isset($p['incubation_hum_min']) ? (float) $p['incubation_hum_min'] : null, 'hum_max' => isset($p['incubation_hum_max']) ? (float) $p['incubation_hum_max'] : null];
+            if ($desiredProfile === 'incubation' && !$grow->fruiting_started_at) {
+                $targets = [
+                    'temp_min' => $grow->temp_min_override !== null ? (float) $grow->temp_min_override : (isset($p['incubation_temp_min']) ? (float) $p['incubation_temp_min'] : null),
+                    'temp_max' => $grow->temp_max_override !== null ? (float) $grow->temp_max_override : (isset($p['incubation_temp_max']) ? (float) $p['incubation_temp_max'] : null),
+                    'hum_min'  => $grow->hum_min_override !== null ? (float) $grow->hum_min_override : (isset($p['incubation_hum_min']) ? (float) $p['incubation_hum_min'] : null),
+                    'hum_max'  => $grow->hum_max_override !== null ? (float) $grow->hum_max_override : (isset($p['incubation_hum_max']) ? (float) $p['incubation_hum_max'] : null),
+                ];
             } else {
-                $targets = ['temp_min' => (float) $p['temp_min'], 'temp_max' => (float) $p['temp_max'], 'hum_min' => (float) $p['hum_min'], 'hum_max' => (float) $p['hum_max']];
+                $targets = [
+                    'temp_min' => $grow->temp_min_override !== null ? (float) $grow->temp_min_override : (float) $p['temp_min'],
+                    'temp_max' => $grow->temp_max_override !== null ? (float) $grow->temp_max_override : (float) $p['temp_max'],
+                    'hum_min'  => $grow->hum_min_override !== null ? (float) $grow->hum_min_override : (float) $p['hum_min'],
+                    'hum_max'  => $grow->hum_max_override !== null ? (float) $grow->hum_max_override : (float) $p['hum_max'],
+                ];
             }
         }
         // Separate Fan status (IN2 / GPIO 23) — read from fan_control id=1

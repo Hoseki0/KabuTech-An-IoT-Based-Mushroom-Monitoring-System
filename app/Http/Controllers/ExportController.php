@@ -18,20 +18,21 @@ class ExportController extends Controller
 {
     private function buildSensorQuery(Request $request): Builder
     {
-        $boxId = $request->query('box_id');
+        $boxId     = $request->query('box_id');
         $startDate = $request->query('start_date');
-        $endDate = $request->query('end_date');
-        $source = strtolower((string) $request->query('source', 'all'));
+        $endDate   = $request->query('end_date');
+        $source    = strtolower((string) $request->query('source', 'all'));
 
         $query = SensorData::orderBy('recorded_at', 'desc');
 
         if ($boxId && $boxId !== 'all') {
-            if ($boxId === 'box_a') {
+            $normalized = BoxSettingController::normalizeBoxId($boxId);
+            if ($normalized === 'box_a') {
                 $query->where(function ($q) {
                     $q->where('box_id', 'box_a')->orWhereNull('box_id');
                 });
             } else {
-                $query->where('box_id', $boxId);
+                $query->where('box_id', $normalized);
             }
         }
 
@@ -56,10 +57,12 @@ class ExportController extends Controller
     private function buildHarvestQuery(Request $request): Builder
     {
         $startDate = $request->query('start_date');
-        $endDate = $request->query('end_date');
-        $species = $request->query('mushroom_type');
-        $flush = $request->query('flush_number');
-        $search = trim((string) $request->query('search', ''));
+        $endDate   = $request->query('end_date');
+        $species   = $request->query('mushroom_type');
+        $boxId     = $request->query('box_id');
+        $farmer    = trim((string) $request->query('farmer_name', ''));
+        $flush     = $request->query('flush_number');
+        $search    = trim((string) $request->query('search', ''));
 
         $query = HarvestLog::orderBy('harvested_at', 'desc');
 
@@ -71,6 +74,19 @@ class ExportController extends Controller
         }
         if ($species && $species !== 'all') {
             $query->where('mushroom_type', $species);
+        }
+        if ($boxId && $boxId !== 'all') {
+            $normalized = BoxSettingController::normalizeBoxId($boxId);
+            if ($normalized === 'box_a') {
+                $query->where(function ($q) {
+                    $q->whereIn('incubator', ['box_a', 'incubator_a'])->orWhereNull('incubator');
+                });
+            } else {
+                $query->where('incubator', $normalized);
+            }
+        }
+        if ($farmer !== '' && $farmer !== 'all') {
+            $query->where('farmer_name', $farmer);
         }
         if ($flush && $flush !== 'all') {
             if ($flush === '3+') {
@@ -86,17 +102,28 @@ class ExportController extends Controller
         return $query;
     }
 
-    private function filterLabel(Request $request, bool $includeBox = false): string
+    private function filterLabel(Request $request, bool $isSensor = false): string
     {
         $parts = [];
-        if ($includeBox) {
-            $box = $request->query('box_id', 'all');
-            $parts[] = 'Box: ' . ($box === 'all' ? 'All' : strtoupper(str_replace('_', ' ', $box)));
+        $box = $request->query('box_id', 'all');
+        $parts[] = 'Greenhouse: ' . ($box === 'all' || !$box ? 'All (A, B, C)' : MushroomSpeciesCatalog::greenhouseCode($box));
+
+        if ($isSensor) {
             $source = strtolower((string) $request->query('source', 'all'));
             $parts[] = 'Source: ' . ($source === 'manual' ? 'Manual Entries' : (($source === 'auto' || $source === 'automatic') ? 'Automatic' : 'All Readings'));
+        } else {
+            $species = $request->query('mushroom_type', 'all');
+            if ($species && $species !== 'all') {
+                $parts[] = 'Mushroom: ' . (MushroomSpeciesCatalog::profile($species)['label'] ?? $species);
+            }
+            $farmer = trim((string) $request->query('farmer_name', ''));
+            if ($farmer !== '' && $farmer !== 'all') {
+                $parts[] = 'Farmer: ' . $farmer;
+            }
         }
+
         $start = $request->query('start_date');
-        $end = $request->query('end_date');
+        $end   = $request->query('end_date');
         $parts[] = ($start || $end)
             ? 'Date: ' . ($start ?: 'Start') . ' to ' . ($end ?: 'Present')
             : 'Date: All Records';
@@ -134,7 +161,7 @@ class ExportController extends Controller
         ]);
     }
 
-    /** Export sensor telemetry data as CSV */
+    /** Export sensor readings as CSV */
     public function exportSensorData(Request $request): StreamedResponse
     {
         $query = $this->buildSensorQuery($request);
@@ -144,15 +171,12 @@ class ExportController extends Controller
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
                 'ID',
-                'Box ID',
+                'Greenhouse',
                 'Reading Source',
                 'Temperature (°C)',
                 'Humidity (%)',
-                'Wi-Fi RSSI (dBm)',
                 'Misting Active',
-                'Misting Source',
-                'Misting Reason',
-                'Total Misting Duration (ms)',
+                'Mode',
                 'Recorded At'
             ]);
 
@@ -160,15 +184,12 @@ class ExportController extends Controller
                 foreach ($rows as $row) {
                     fputcsv($handle, [
                         $row->id,
-                        $row->box_id ?? 'box_a',
+                        MushroomSpeciesCatalog::greenhouseLabel($row->box_id),
                         $row->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic',
                         $row->temperature,
                         $row->humidity,
-                        $row->wifi_rssi,
                         $row->misting_system ? 'YES' : 'NO',
-                        $row->misting_source,
-                        $row->misting_reason,
-                        $row->misting_total_ms,
+                        $row->misting_source ?? 'auto',
                         $row->recorded_at ? $row->recorded_at->timezone('Asia/Manila')->toDateTimeString() : ''
                     ]);
                 }
@@ -178,34 +199,33 @@ class ExportController extends Controller
         }, $filename, ['Content-Type' => 'text/csv']);
     }
 
-    /** Export sensor telemetry data as Excel (.xlsx) via PhpSpreadsheet */
+    /** Export sensor readings as Excel (.xlsx) */
     public function exportSensorExcel(Request $request): StreamedResponse
     {
         $records = $this->buildSensorQuery($request)->limit(2000)->get();
 
-        $headers = ['ID', 'Box', 'Reading Source', 'Temperature (°C)', 'Humidity (%)', 'Misting', 'Fan', 'Mode', 'Wi-Fi RSSI', 'Recorded At (PH)'];
+        $headers = ['ID', 'Greenhouse', 'Reading Source', 'Temperature (°C)', 'Humidity (%)', 'Misting', 'Ventilation Fan', 'Mode', 'Recorded At (PH)'];
         $rows = $records->map(fn ($r) => [
             $r->id,
-            $r->box_id ?? 'box_a',
+            MushroomSpeciesCatalog::greenhouseLabel($r->box_id),
             $r->misting_reason === 'manual_entry' ? 'Manual Entry' : 'Automatic',
             $r->temperature !== null ? round((float) $r->temperature, 2) : null,
             $r->humidity !== null ? round((float) $r->humidity, 2) : null,
             $r->misting_system ? 'ON' : 'OFF',
             $r->fan_system ? 'ON' : 'OFF',
             $r->misting_source ?? 'auto',
-            $r->wifi_rssi,
             $r->recorded_at ? $r->recorded_at->timezone('Asia/Manila')->format('Y-m-d H:i:s') : '',
         ])->all();
 
         return $this->streamSpreadsheet(
-            'Sensor Telemetry',
+            'Sensor Readings',
             $headers,
             $rows,
             'kabutech_sensor_report_' . date('Ymd_His') . '.xlsx'
         );
     }
 
-    /** Export sensor telemetry report as PDF via DomPDF */
+    /** Export sensor readings report as PDF */
     public function exportSensorPdf(Request $request)
     {
         $records = $this->buildSensorQuery($request)->limit(200)->get();
@@ -222,10 +242,10 @@ class ExportController extends Controller
             ['label' => 'Temp Min / Max', 'value' => ($minTemp !== null && $maxTemp !== null) ? number_format((float) $minTemp, 1) . ' / ' . number_format((float) $maxTemp, 1) . ' °C' : '--'],
         ];
 
-        $columns = ['Time (PH)', 'Box', 'Source', 'Temp (°C)', 'Humidity (%)', 'Misting', 'Fan'];
+        $columns = ['Time (PH)', 'Greenhouse', 'Source', 'Temp (°C)', 'Humidity (%)', 'Misting', 'Fan'];
         $rows = $records->map(fn ($r) => [
             $r->recorded_at ? $r->recorded_at->timezone('Asia/Manila')->format('M d, Y g:i A') : '--',
-            strtoupper(str_replace('_', ' ', $r->box_id ?? 'box_a')),
+            MushroomSpeciesCatalog::greenhouseLabel($r->box_id),
             $r->misting_reason === 'manual_entry' ? 'Manual' : 'Automatic',
             $r->temperature !== null ? number_format((float) $r->temperature, 1) : '--',
             $r->humidity !== null ? number_format((float) $r->humidity, 1) : '--',
@@ -234,7 +254,7 @@ class ExportController extends Controller
         ])->all();
 
         $pdf = Pdf::loadView('reports.pdf', [
-            'title'        => 'Sensor Telemetry Report',
+            'title'        => 'Greenhouse Sensor Readings Report',
             'generatedAt'  => now('Asia/Manila')->format('M d, Y g:i A'),
             'filterLabel'  => $this->filterLabel($request, true),
             'summaryCards' => $summaryCards,
@@ -255,18 +275,17 @@ class ExportController extends Controller
             $handle = fopen('php://output', 'w');
             fputcsv($handle, [
                 'ID',
-                'Batch ID / Code',
-                'Batch Name',
-                'Mushroom Species',
-                'Incubator Box',
-                'Flush Number',
-                'Harvest Weight (g)',
-                'Substrate Weight (g)',
-                'Biological Efficiency (%)',
-                'Batch Avg Temp (°C)',
-                'Batch Avg Humidity (%)',
-                'Best Temp Target (°C)',
-                'Best Humidity Target (%)',
+                'Batch Code',
+                'Fruiting Bag Group (Batch)',
+                'Mushroom Variety',
+                'Greenhouse',
+                'Farmer (Magsasaka)',
+                'Pitas / Flush #',
+                'Fresh Weight (g)',
+                'Fruiting Bag Weight (g)',
+                'Yield Efficiency BE (%)',
+                'Avg Temp (°C)',
+                'Avg Humidity (%)',
                 'Notes',
                 'Harvested At'
             ]);
@@ -275,25 +294,22 @@ class ExportController extends Controller
                 foreach ($rows as $row) {
                     $profile = MushroomSpeciesCatalog::profile($row->mushroom_type)
                         ?? MushroomSpeciesCatalog::profile(MushroomSpeciesCatalog::defaultKey());
-                    $bestTempStr = $profile ? "{$profile['temp_min']} - {$profile['temp_max']} °C" : '20 - 26 °C';
-                    $bestHumStr  = $profile ? "{$profile['hum_min']} - {$profile['hum_max']} %" : '85 - 95 %';
 
                     fputcsv($handle, [
                         $row->id,
                         $row->batch_id,
                         $row->batch_name,
-                        $row->mushroom_type,
-                        $row->incubator,
+                        $profile['label'] ?? $row->mushroom_type,
+                        MushroomSpeciesCatalog::greenhouseLabel($row->incubator),
+                        $row->farmer_name ?: 'Farm Grower',
                         $row->flush_number,
                         $row->weight_grams,
                         $row->substrate_weight_grams,
                         $row->biological_efficiency,
                         $row->temperature !== null ? $row->temperature : '--',
                         $row->humidity !== null ? $row->humidity : '--',
-                        $bestTempStr,
-                        $bestHumStr,
                         $row->notes,
-                        $row->harvested_at ? $row->harvested_at : ''
+                        $row->harvested_at ? $row->harvested_at->format('Y-m-d') : ''
                     ]);
                 }
             });
@@ -302,36 +318,37 @@ class ExportController extends Controller
         }, $filename, ['Content-Type' => 'text/csv']);
     }
 
-    /** Export harvest yield logs as Excel (.xlsx) via PhpSpreadsheet */
+    /** Export harvest yield logs as Excel (.xlsx) */
     public function exportHarvestExcel(Request $request): StreamedResponse
     {
         $records = $this->buildHarvestQuery($request)->get();
 
-        $headers = ['ID', 'Batch Name', 'Species', 'Box', 'Flush #', 'Weight (g)', 'Substrate (g)', 'BE (%)', 'Avg Temp (°C)', 'Avg Hum (%)', 'Quality', 'Harvested At'];
+        $headers = ['ID', 'Fruiting Bag Group', 'Mushroom Variety', 'Greenhouse', 'Farmer', 'Pitas #', 'Fresh Weight (g)', 'Bag Weight (g)', 'BE (%)', 'Avg Temp (°C)', 'Avg Hum (%)', 'Quality', 'Harvested Date'];
         $rows = $records->map(fn ($r) => [
             $r->id,
             $r->batch_name,
             MushroomSpeciesCatalog::profile($r->mushroom_type)['label'] ?? $r->mushroom_type,
-            $r->incubator ?? 'box_a',
+            MushroomSpeciesCatalog::greenhouseLabel($r->incubator),
+            $r->farmer_name ?: 'Farm Grower',
             $r->flush_number,
             round((float) $r->weight_grams, 2),
             $r->substrate_weight_grams !== null ? round((float) $r->substrate_weight_grams, 2) : null,
             $r->biological_efficiency !== null ? round((float) $r->biological_efficiency, 2) : null,
             $r->temperature !== null ? round((float) $r->temperature, 1) : null,
             $r->humidity !== null ? round((float) $r->humidity, 1) : null,
-            $r->quality ?? 'Grade A',
+            $r->quality ?? 'Klase A',
             $r->harvested_at ? $r->harvested_at->format('Y-m-d') : '',
         ])->all();
 
         return $this->streamSpreadsheet(
-            'Harvest Yield Logs',
+            'Harvest Yield Report',
             $headers,
             $rows,
             'kabutech_harvest_report_' . date('Ymd_His') . '.xlsx'
         );
     }
 
-    /** Export harvest yield report as PDF via DomPDF */
+    /** Export harvest yield report as PDF */
     public function exportHarvestPdf(Request $request)
     {
         $records = $this->buildHarvestQuery($request)->get();
@@ -340,17 +357,19 @@ class ExportController extends Controller
         $avgBe = $records->whereNotNull('biological_efficiency')->avg('biological_efficiency');
 
         $summaryCards = [
-            ['label' => 'Total Flushes', 'value' => (string) $records->count()],
-            ['label' => 'Total Yield', 'value' => number_format($totalGrams / 1000, 2) . ' kg (' . number_format($totalGrams, 0) . ' g)'],
-            ['label' => 'Avg BE %', 'value' => $avgBe !== null ? number_format((float) $avgBe, 1) . '%' : '--'],
-            ['label' => 'Species', 'value' => 'Oyster (White & Brown)'],
+            ['label' => 'Total Pitas / Flushes', 'value' => (string) $records->count()],
+            ['label' => 'Total Harvest Yield', 'value' => number_format($totalGrams / 1000, 2) . ' kg (' . number_format($totalGrams, 0) . ' g)'],
+            ['label' => 'Avg Efficiency (BE%)', 'value' => $avgBe !== null ? number_format((float) $avgBe, 1) . '%' : '--'],
+            ['label' => 'Farmers Included', 'value' => (string) max(1, $records->pluck('farmer_name')->filter()->unique()->count())],
         ];
 
-        $columns = ['Date', 'Batch Name', 'Species', 'Flush', 'Weight (g)', 'BE %', 'Climate'];
+        $columns = ['Date', 'Batch', 'Variety', 'Greenhouse', 'Farmer', 'Pitas', 'Weight (g)', 'BE %', 'Climate'];
         $rows = $records->map(fn ($r) => [
             $r->harvested_at ? $r->harvested_at->format('M d, Y') : '--',
             $r->batch_name,
             MushroomSpeciesCatalog::profile($r->mushroom_type)['label'] ?? $r->mushroom_type,
+            MushroomSpeciesCatalog::greenhouseCode($r->incubator),
+            $r->farmer_name ?: 'Farm Grower',
             '#' . $r->flush_number,
             number_format((float) $r->weight_grams, 1),
             $r->biological_efficiency !== null ? number_format((float) $r->biological_efficiency, 1) . '%' : '--',
@@ -358,7 +377,7 @@ class ExportController extends Controller
         ])->all();
 
         $pdf = Pdf::loadView('reports.pdf', [
-            'title'        => 'Harvest Yield Report',
+            'title'        => 'Mushroom Harvest & Yield Report',
             'generatedAt'  => now('Asia/Manila')->format('M d, Y g:i A'),
             'filterLabel'  => $this->filterLabel($request, false),
             'summaryCards' => $summaryCards,
@@ -378,7 +397,7 @@ class ExportController extends Controller
             $harvestDate = \Carbon\Carbon::parse($harvest->harvested_at);
             $windowStart = $harvestDate->copy()->subDays(7);
 
-            $boxId = $harvest->incubator ?? 'box_a';
+            $boxId = BoxSettingController::normalizeBoxId($harvest->incubator);
             $avgQuery = SensorData::whereBetween('recorded_at', [$windowStart, $harvestDate]);
 
             if ($boxId === 'box_a') {
@@ -397,16 +416,18 @@ class ExportController extends Controller
                 : round((float) ($avgQuery->avg('humidity') ?? 88.0), 1);
 
             return [
-                'harvest_id'      => $harvest->id,
-                'batch_name'      => $harvest->batch_name,
-                'mushroom_type'   => $harvest->mushroom_type,
-                'flush_number'    => $harvest->flush_number,
-                'weight_grams'    => (float) $harvest->weight_grams,
-                'temperature'     => $avgTemp,
-                'humidity'        => $avgHum,
-                'harvested_at'    => $harvestDate->toDateString(),
-                'avg_temp_7d'     => $avgTemp,
-                'avg_hum_7d'      => $avgHum,
+                'harvest_id'       => $harvest->id,
+                'batch_name'       => $harvest->batch_name,
+                'mushroom_type'    => $harvest->mushroom_type,
+                'greenhouse_code'  => MushroomSpeciesCatalog::greenhouseCode($boxId),
+                'farmer_name'      => $harvest->farmer_name ?: 'Farm Grower',
+                'flush_number'     => $harvest->flush_number,
+                'weight_grams'     => (float) $harvest->weight_grams,
+                'temperature'      => $avgTemp,
+                'humidity'         => $avgHum,
+                'harvested_at'     => $harvestDate->toDateString(),
+                'avg_temp_7d'      => $avgTemp,
+                'avg_hum_7d'       => $avgHum,
             ];
         });
 

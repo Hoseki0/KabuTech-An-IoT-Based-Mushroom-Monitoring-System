@@ -364,19 +364,20 @@ class CameraController extends Controller
 
         $snapshots = $query->get()->map(function ($item) {
             return [
-                'id'          => $item->id,
-                'box_id'      => $item->box_id,
-                'url'         => str_starts_with((string) $item->image_path, 'data:') ? $item->image_path : asset($item->image_path),
-                'notes'       => $item->notes,
-                'captured_at' => $item->captured_at ? $item->captured_at->toIso8601String() : null,
-                'formatted_time' => $item->captured_at ? $item->captured_at->format('M d, Y g:i A') : '',
+                'id'               => $item->id,
+                'box_id'           => $item->box_id,
+                'greenhouse_label' => \App\Services\MushroomSpeciesCatalog::greenhouseLabel($item->box_id),
+                'url'              => str_starts_with((string) $item->image_path, 'data:') ? $item->image_path : asset($item->image_path),
+                'notes'            => $item->notes,
+                'captured_at'      => $item->captured_at ? $item->captured_at->toIso8601String() : null,
+                'formatted_time'   => $item->captured_at ? $item->captured_at->format('M d, Y g:i A') : '',
             ];
         });
 
         return response()->json(['success' => true, 'data' => $snapshots]);
     }
 
-    /** Delete a camera snapshot */
+    /** Soft-archive a camera snapshot (preserves image so it can be restored in Archive Panel) */
     public function deleteSnapshot($id): JsonResponse
     {
         $snapshot = \App\Models\CameraSnapshot::find($id);
@@ -384,15 +385,8 @@ class CameraController extends Controller
             return response()->json(['success' => false, 'message' => 'Snapshot not found'], 404);
         }
 
-        if (!str_starts_with((string) $snapshot->image_path, 'data:')) {
-            $fullPath = public_path($snapshot->image_path);
-            if (file_exists($fullPath)) {
-                @unlink($fullPath);
-            }
-        }
-
         $snapshot->delete();
 
-        return response()->json(['success' => true, 'message' => 'Snapshot deleted']);
+        return response()->json(['success' => true, 'message' => 'Snapshot moved to Archive']);
     }
 }

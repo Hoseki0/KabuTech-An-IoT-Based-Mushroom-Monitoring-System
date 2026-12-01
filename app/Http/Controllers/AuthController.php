@@ -6,8 +6,6 @@ use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
@@ -28,64 +26,72 @@ class AuthController extends Controller
         $email    = $credentials['email'];
         $password = $credentials['password'];
 
-        // ── 1. Try admin guard first ──────────────────────────────────────
+        // 1. Try admin guard first
         if (Auth::guard('admin')->attempt(['email' => $email, 'password' => $password], $remember)) {
+            $admin = Auth::guard('admin')->user();
+            if ($admin && ! $admin->isActive()) {
+                Auth::guard('admin')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'This admin account is currently deactivated.',
+                ])->onlyInput('email');
+            }
+
             $request->session()->regenerate();
             return redirect()->intended(route('admin.index'));
         }
 
-        // ── 2. Try regular user guard ─────────────────────────────────────
+        // 2. Try web account guard
         if (Auth::guard('web')->attempt(['email' => $email, 'password' => $password], $remember)) {
             $request->session()->regenerate();
 
             $user = Auth::guard('web')->user();
 
-            // Block unverified users
+            if ($user && ! $user->isActive()) {
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return back()->withErrors([
+                    'email' => 'Your account has been deactivated. Please contact an Administrator.',
+                ])->onlyInput('email');
+            }
+
             if ($user && ! $user->isVerified()) {
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
                 return back()->withErrors([
-                    'email' => 'Your account is pending admin approval. Please wait for verification.',
+                    'email' => 'Your account is pending administrator activation.',
                 ])->onlyInput('email');
             }
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended($user->isAdmin() ? route('admin.index') : route('dashboard'));
         }
 
         return back()->withErrors([
-            'email' => 'These credentials do not match our records.',
+            'email' => 'These credentials do not match our active records.',
         ])->onlyInput('email');
     }
 
+    /** Public self-registration is disabled — only Administrators can create accounts. */
     public function showRegister()
     {
-        return view('auth.register');
+        return redirect()->route('login')
+            ->with('status', 'Account creation is restricted to Administrators. Please ask an Admin to create your account.');
     }
 
     public function register(Request $request)
     {
-        $validated = $request->validate([
-            'name'     => ['required', 'string', 'max:255'],
-            'email'    => ['required', 'string', 'email', 'max:255', 'unique:users,email', 'unique:admins,email'],
-            'password' => ['required', 'confirmed', Password::defaults()],
-        ]);
-
-        User::create([
-            'name'        => $validated['name'],
-            'email'       => $validated['email'],
-            'password'    => Hash::make($validated['password']),
-            'is_verified' => false,
-        ]);
-
         return redirect()->route('login')
-            ->with('status', 'Account created! Please wait for an admin to approve your account before logging in.');
+            ->withErrors(['email' => 'Public registration is disabled. Only an Administrator can create accounts.']);
     }
 
     public function logout(Request $request)
     {
-        // Log out whichever guard is active
         Auth::guard('admin')->logout();
         Auth::guard('web')->logout();
 

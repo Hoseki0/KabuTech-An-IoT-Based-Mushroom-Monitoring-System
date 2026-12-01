@@ -13,13 +13,21 @@ class GrowSetting extends Model
         'mushroom_type',
         'incubation_started_at',
         'fruiting_started_at',
+        'temp_min_override',
+        'temp_max_override',
+        'hum_min_override',
+        'hum_max_override',
     ];
 
     protected function casts(): array
     {
         return [
             'incubation_started_at' => 'datetime',
-            'fruiting_started_at' => 'datetime',
+            'fruiting_started_at'   => 'datetime',
+            'temp_min_override'     => 'float',
+            'temp_max_override'     => 'float',
+            'hum_min_override'      => 'float',
+            'hum_max_override'      => 'float',
         ];
     }
 
@@ -31,10 +39,10 @@ class GrowSetting extends Model
         }
 
         return static::query()->create([
-            'id' => 1,
-            'mushroom_type' => \App\Services\MushroomSpeciesCatalog::defaultKey(),
+            'id'                    => 1,
+            'mushroom_type'         => \App\Services\MushroomSpeciesCatalog::defaultKey(),
             'incubation_started_at' => null,
-            'fruiting_started_at' => null,
+            'fruiting_started_at'   => null,
         ]);
     }
 }

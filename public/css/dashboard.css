@@ -3340,6 +3340,92 @@ html[data-theme="light"] .badge-solid-emerald {
     color: #ffffff !important;
 }
 
+/* ── Comprehensive Light Mode Contrast & Streamlined UI Enhancements ── */
+html[data-theme="light"] .header-brand-name,
+html[data-theme="light"] .profile-name,
+html[data-theme="light"] .profile-dd-name,
+html[data-theme="light"] .dashboard-title,
+html[data-theme="light"] .stat-value,
+html[data-theme="light"] .card-header,
+html[data-theme="light"] .card-header .fw-semibold,
+html[data-theme="light"] .inc-box-title,
+html[data-theme="light"] .inc-box-sensor-val,
+html[data-theme="light"] .mush-big-number,
+html[data-theme="light"] .readings-item,
+html[data-theme="light"] .footer-brand {
+    color: #0f172a !important;
+}
+
+html[data-theme="light"] .dashboard-subtitle,
+html[data-theme="light"] .stat-label,
+html[data-theme="light"] .inc-box-sensor-label,
+html[data-theme="light"] .sidebar-link,
+html[data-theme="light"] .text-muted,
+html[data-theme="light"] .small.text-muted,
+html[data-theme="light"] .footer-copy {
+    color: #334155 !important;
+}
+
+html[data-theme="light"] .sidebar-section-title {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] .sidebar-link.active,
+html[data-theme="light"] .mush-link {
+    color: var(--color-primary-dark) !important;
+}
+
+html[data-theme="light"] .current-readings-bar {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.14) !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] .btn-outline-light {
+    color: #1e293b !important;
+    border-color: rgba(15, 23, 42, 0.25) !important;
+}
+
+html[data-theme="light"] .btn-outline-light:hover {
+    background: rgba(15, 23, 42, 0.08) !important;
+    color: #0f172a !important;
+}
+
+html[data-theme="light"] .btn-stage-outline {
+    color: #1e293b !important;
+    border-color: rgba(15, 23, 42, 0.24) !important;
+    background: #ffffff !important;
+}
+
+html[data-theme="light"] .btn-stage-outline:hover:not(:disabled) {
+    background: var(--color-primary-light) !important;
+    border-color: var(--color-primary) !important;
+    color: var(--color-primary-dark) !important;
+}
+
+html[data-theme="light"] .selected-incubator-strip {
+    background: rgba(16, 185, 129, 0.10) !important;
+    color: #065f46 !important;
+    border-color: rgba(5, 150, 105, 0.28) !important;
+}
+
+html[data-theme="light"] .list-group-item {
+    color: #0f172a !important;
+    border-color: rgba(15, 23, 42, 0.10) !important;
+}
+
+html[data-theme="light"] .nav-pills .nav-link:not(.active) {
+    color: #1e293b !important;
+    background: rgba(15, 23, 42, 0.05);
+}
+
+html[data-theme="light"] code {
+    color: #0f766e !important;
+    background: rgba(15, 118, 110, 0.08);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+}
+
 @media (max-width: 768px) {
     html, body {
         overflow-x: hidden;

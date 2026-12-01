@@ -29,10 +29,10 @@
             </div>
             <a href="{{ route('password.request') }}" class="text-decoration-none small">Forgot password?</a>
         </div>
-        <button type="submit" class="btn btn-primary w-100">Sign in</button>
+        <button type="submit" class="btn btn-success w-100" style="background: var(--color-primary); border-color: var(--color-primary);">Sign in</button>
     </form>
 @endsection
 
 @section('footer-links')
-    <a href="{{ route('register') }}" class="text-decoration-none">Create an account</a>
+    <span class="small text-muted"><i class="fas fa-user-shield me-1"></i>Accounts are created exclusively by the Admin.</span>
 @endsection

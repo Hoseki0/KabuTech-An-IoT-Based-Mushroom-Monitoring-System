@@ -21,28 +21,58 @@ class GrowSettingsController extends Controller
         $key = MushroomSpeciesCatalog::isValidKey($settings->mushroom_type)
             ? $settings->mushroom_type
             : MushroomSpeciesCatalog::defaultKey();
-        $profile = MushroomSpeciesCatalog::profile($key);
+        $profile = MushroomSpeciesCatalog::profile($key)
+            ?? MushroomSpeciesCatalog::profile(MushroomSpeciesCatalog::defaultKey());
+
+        $effectiveTempMin = $settings->temp_min_override !== null ? (float) $settings->temp_min_override : (float) $profile['temp_min'];
+        $effectiveTempMax = $settings->temp_max_override !== null ? (float) $settings->temp_max_override : (float) $profile['temp_max'];
+        $effectiveHumMin  = $settings->hum_min_override !== null ? (float) $settings->hum_min_override : (float) $profile['hum_min'];
+        $effectiveHumMax  = $settings->hum_max_override !== null ? (float) $settings->hum_max_override : (float) $profile['hum_max'];
+
+        $effectiveProfile = array_merge($profile, [
+            'temp_min' => $effectiveTempMin,
+            'temp_max' => $effectiveTempMax,
+            'hum_min'  => $effectiveHumMin,
+            'hum_max'  => $effectiveHumMax,
+        ]);
 
         $latest = SensorData::latest('recorded_at')->first();
-        $env = $this->environmentStatus($latest, $profile);
+        $env = $this->environmentStatus($latest, $effectiveProfile);
+
+        // Live Temperature & Humidity Sensor Checking status
+        $isFresh = $latest && $latest->recorded_at && now()->diffInSeconds($latest->recorded_at) <= 180;
+        $hasTemp = $latest && $latest->temperature !== null;
+        $hasHum  = $latest && $latest->humidity !== null;
+
+        $sensorCheck = [
+            'checked_at'         => now()->toIso8601String(),
+            'last_reading_at'    => $latest?->recorded_at?->toIso8601String(),
+            'is_live'            => (bool) $isFresh,
+            'temp_sensor_ok'     => (bool) $hasTemp,
+            'temp_sensor_status' => $hasTemp ? ($isFresh ? 'Active & Normal' : 'Standby (Saved Reading)') : 'No Reading Yet',
+            'temperature'        => $hasTemp ? round((float) $latest->temperature, 1) : null,
+            'hum_sensor_ok'      => (bool) $hasHum,
+            'hum_sensor_status'  => $hasHum ? ($isFresh ? 'Active & Normal' : 'Standby (Saved Reading)') : 'No Reading Yet',
+            'humidity'           => $hasHum ? round((float) $latest->humidity, 1) : null,
+        ];
 
         $incubationPred = IncubationPredictionService::predict($settings->incubation_started_at, $key);
         $harvestPred    = HarvestPredictionService::predict($settings->fruiting_started_at, $key);
         $fruitingStartPred = $settings->fruiting_started_at ? null : FruitingStartPredictionService::predict($key);
 
-        $speciesForecast = PredictiveAnalysisService::analyzeSpecies($key);
-        $weatherForecast = PredictiveAnalysisService::fetchWeatherForecast(false);
+        $speciesForecast     = PredictiveAnalysisService::analyzeSpecies($key);
+        $weatherForecast     = PredictiveAnalysisService::fetchWeatherForecast(false);
         $forecastAccuracyPct = (int) ($speciesForecast['accuracy_percent'] ?? 90);
 
         $activePhase     = 'none';
         $growthProgress  = 0;
-        $confidenceScore = 85;
+        $confidenceScore = 88;
         $dailyVelocity   = 1.0;
 
         if ($harvestPred !== null) {
             $activePhase     = 'fruiting';
             $growthProgress  = (int) ($harvestPred['growth_progress_percent'] ?? 0);
-            $confidenceScore = (int) ($harvestPred['confidence_score'] ?? 85);
+            $confidenceScore = (int) ($harvestPred['confidence_score'] ?? 88);
             $dailyVelocity   = (float) ($harvestPred['daily_growth_velocity'] ?? 1.0);
         } elseif ($incubationPred !== null) {
             $activePhase     = 'incubation';
@@ -51,7 +81,6 @@ class GrowSettingsController extends Controller
             $dailyVelocity   = 1.0;
         }
 
-        // Environmental Efficiency Metrics (Temperature, Humidity, Combined)
         $tempEfficiency = null;
         $humEfficiency  = null;
         $envEfficiency  = null;
@@ -61,52 +90,60 @@ class GrowSettingsController extends Controller
             $humEfficiency  = (float) $harvestPred['hum_efficiency_percent'];
             $envEfficiency  = (float) $harvestPred['climate_efficiency_percent'];
         } elseif ($latest && $latest->temperature !== null && $latest->humidity !== null) {
-            $optTemp   = ($profile['temp_min'] + $profile['temp_max']) / 2.0;
-            $tempRange = max(1.0, ($profile['temp_max'] - $profile['temp_min']) / 2.0);
+            $optTemp   = ($effectiveTempMin + $effectiveTempMax) / 2.0;
+            $tempRange = max(1.0, ($effectiveTempMax - $effectiveTempMin) / 2.0);
             $currTemp  = (float) $latest->temperature;
             $currHum   = (float) $latest->humidity;
 
-            if ($currTemp >= $profile['temp_min'] && $currTemp <= $profile['temp_max']) {
+            if ($currTemp >= $effectiveTempMin && $currTemp <= $effectiveTempMax) {
                 $tempEfficiency = round(100.0 - (abs($currTemp - $optTemp) / $tempRange) * 15.0, 1);
             } else {
-                $dist = ($currTemp < $profile['temp_min']) ? ($profile['temp_min'] - $currTemp) : ($currTemp - $profile['temp_max']);
+                $dist = ($currTemp < $effectiveTempMin) ? ($effectiveTempMin - $currTemp) : ($currTemp - $effectiveTempMax);
                 $tempEfficiency = max(10.0, round(85.0 - ($dist * 12.0), 1));
             }
 
-            if ($currHum >= $profile['hum_min'] && $currHum <= $profile['hum_max']) {
-                $optHum = ($profile['hum_min'] + $profile['hum_max']) / 2.0;
-                $humEfficiency = round(100.0 - (abs($currHum - $optHum) / max(1.0, ($profile['hum_max'] - $profile['hum_min']) / 2.0)) * 10.0, 1);
-            } elseif ($currHum < $profile['hum_min']) {
-                $humEfficiency = max(10.0, round(90.0 - (($profile['hum_min'] - $currHum) * 3.5), 1));
+            if ($currHum >= $effectiveHumMin && $currHum <= $effectiveHumMax) {
+                $optHum = ($effectiveHumMin + $effectiveHumMax) / 2.0;
+                $humEfficiency = round(100.0 - (abs($currHum - $optHum) / max(1.0, ($effectiveHumMax - $effectiveHumMin) / 2.0)) * 10.0, 1);
+            } elseif ($currHum < $effectiveHumMin) {
+                $humEfficiency = max(10.0, round(90.0 - (($effectiveHumMin - $currHum) * 3.5), 1));
             } else {
-                $humEfficiency = max(70.0, round(95.0 - (($currHum - $profile['hum_max']) * 2.0), 1));
+                $humEfficiency = max(70.0, round(95.0 - (($currHum - $effectiveHumMax) * 2.0), 1));
             }
             $envEfficiency = round(($tempEfficiency * 0.5) + ($humEfficiency * 0.5), 1);
         }
 
         return response()->json([
-            'mushroom_type' => $key,
-            'mushroom_label' => $profile['label'],
-            'incubation_targets' => [
+            'mushroom_type'             => $key,
+            'mushroom_label'            => $profile['label'],
+            'species_catalog'           => MushroomSpeciesCatalog::all(),
+            'fruiting_locked'           => $settings->fruiting_started_at !== null,
+            'incubation_targets'        => [
                 'temp_min' => $profile['incubation_temp_min'] ?? null,
                 'temp_max' => $profile['incubation_temp_max'] ?? null,
-                'hum_min' => $profile['incubation_hum_min'] ?? null,
-                'hum_max' => $profile['incubation_hum_max'] ?? null,
+                'hum_min'  => $profile['incubation_hum_min'] ?? null,
+                'hum_max'  => $profile['incubation_hum_max'] ?? null,
             ],
-            'targets' => [
-                'temp_min' => $profile['temp_min'],
-                'temp_max' => $profile['temp_max'],
-                'hum_min' => $profile['hum_min'],
-                'hum_max' => $profile['hum_max'],
+            'targets'                   => [
+                'temp_min' => $effectiveTempMin,
+                'temp_max' => $effectiveTempMax,
+                'hum_min'  => $effectiveHumMin,
+                'hum_max'  => $effectiveHumMax,
+                'species_default_temp_min' => (float) $profile['temp_min'],
+                'species_default_temp_max' => (float) $profile['temp_max'],
+                'species_default_hum_min'  => (float) $profile['hum_min'],
+                'species_default_hum_max'  => (float) $profile['hum_max'],
+                'has_custom_range'         => $settings->temp_min_override !== null || $settings->hum_min_override !== null,
             ],
-            'incubation_started_at' => $settings->incubation_started_at?->toIso8601String(),
-            'incubation_prediction' => $incubationPred,
-            'fruiting_started_at' => $settings->fruiting_started_at?->toIso8601String(),
+            'incubation_started_at'     => $settings->incubation_started_at?->toIso8601String(),
+            'incubation_prediction'     => $incubationPred,
+            'fruiting_started_at'       => $settings->fruiting_started_at?->toIso8601String(),
             'fruiting_start_prediction' => $fruitingStartPred,
-            'prediction' => $harvestPred,
-            'weather_forecast' => $weatherForecast,
-            'environment' => $env,
-            'forecast_summary' => [
+            'prediction'                => $harvestPred,
+            'weather_forecast'          => $weatherForecast,
+            'environment'               => $env,
+            'sensor_check'              => $sensorCheck,
+            'forecast_summary'          => [
                 'active_phase'                  => $activePhase,
                 'growth_progress_percent'       => $growthProgress,
                 'prediction_confidence_percent' => $confidenceScore,
@@ -119,9 +156,9 @@ class GrowSettingsController extends Controller
                 'climate_efficiency_percent'    => $envEfficiency,
                 'weather_api_connected'         => (bool) ($weatherForecast['connected'] ?? false),
             ],
-            'latest' => $latest ? [
+            'latest'                    => $latest ? [
                 'temperature' => $latest->temperature !== null ? (float) $latest->temperature : null,
-                'humidity' => $latest->humidity !== null ? (float) $latest->humidity : null,
+                'humidity'    => $latest->humidity !== null ? (float) $latest->humidity : null,
                 'recorded_at' => $latest->recorded_at?->toIso8601String(),
             ] : null,
         ]);
@@ -129,12 +166,18 @@ class GrowSettingsController extends Controller
 
     public function update(Request $request): JsonResponse
     {
+        $validKeys = implode(',', MushroomSpeciesCatalog::keys());
         $validated = $request->validate([
-            'mushroom_type' => 'sometimes|string|in:'.implode(',', MushroomSpeciesCatalog::KEYS),
+            'mushroom_type'         => 'sometimes|string|in:' . $validKeys,
             'incubation_started_at' => 'nullable|date',
-            'fruiting_started_at' => 'nullable|date',
-            'clear_incubation' => 'sometimes|boolean',
-            'clear_fruiting' => 'sometimes|boolean',
+            'fruiting_started_at'   => 'nullable|date',
+            'clear_incubation'      => 'sometimes|boolean',
+            'clear_fruiting'        => 'sometimes|boolean',
+            'temp_min_override'     => 'nullable|numeric|between:5,50',
+            'temp_max_override'     => 'nullable|numeric|between:5,50',
+            'hum_min_override'      => 'nullable|numeric|between:20,100',
+            'hum_max_override'      => 'nullable|numeric|between:20,100',
+            'reset_ranges'          => 'sometimes|boolean',
         ]);
 
         $settings = GrowSetting::singleton();
@@ -143,16 +186,36 @@ class GrowSettingsController extends Controller
             $settings->mushroom_type = $validated['mushroom_type'];
         }
 
-        if (! empty($validated['clear_incubation'])) {
-            $settings->incubation_started_at = null;
-        } elseif (array_key_exists('incubation_started_at', $validated)) {
-            $settings->incubation_started_at = $validated['incubation_started_at'];
-        }
-
-        if (! empty($validated['clear_fruiting'])) {
+        // Once in Fruiting Phase, block switching back to Incubation unless fruiting cycle is explicitly ended
+        if (!empty($validated['clear_fruiting'])) {
             $settings->fruiting_started_at = null;
         } elseif (array_key_exists('fruiting_started_at', $validated)) {
-            $settings->fruiting_started_at = $validated['fruiting_started_at'];
+            $settings->fruiting_started_at = $validated['fruiting_started_at']
+                ? Carbon::parse($validated['fruiting_started_at'])
+                : null;
+        }
+
+        if (!empty($validated['clear_incubation'])) {
+            $settings->incubation_started_at = null;
+        } elseif (array_key_exists('incubation_started_at', $validated) && !$settings->fruiting_started_at) {
+            $settings->incubation_started_at = $validated['incubation_started_at']
+                ? Carbon::parse($validated['incubation_started_at'])
+                : null;
+        }
+
+        if (!empty($validated['reset_ranges'])) {
+            $settings->temp_min_override = null;
+            $settings->temp_max_override = null;
+            $settings->hum_min_override  = null;
+            $settings->hum_max_override  = null;
+        } else {
+            foreach (['temp_min_override', 'temp_max_override', 'hum_min_override', 'hum_max_override'] as $field) {
+                if (array_key_exists($field, $validated)) {
+                    $settings->{$field} = $validated[$field] !== null && $validated[$field] !== ''
+                        ? (float) $validated[$field]
+                        : null;
+                }
+            }
         }
 
         $settings->save();
@@ -161,46 +224,46 @@ class GrowSettingsController extends Controller
     }
 
     /**
-     * @param  array<string, mixed>|null  $profile
+     * @param array<string, mixed> $profile
      * @return array{status: string, messages: list<string>}
      */
-    private function environmentStatus(?SensorData $latest, ?array $profile): array
+    private function environmentStatus(?SensorData $latest, array $profile): array
     {
-        if ($profile === null || $latest === null) {
-            return ['status' => 'unknown', 'messages' => []];
+        if ($latest === null) {
+            return ['status' => 'unknown', 'messages' => ['No sensor readings yet.']];
         }
 
         $messages = [];
         $t = $latest->temperature !== null ? (float) $latest->temperature : null;
         $h = $latest->humidity !== null ? (float) $latest->humidity : null;
 
-        if ($t !== null) {
-            if ($t < $profile['temp_min']) {
-                $messages[] = 'Temperature is below the ideal range — warm the grow area if possible.';
-            } elseif ($t > $profile['temp_max']) {
-                $messages[] = 'Temperature is above the ideal range — improve airflow or cooling.';
-            }
-        }
-        if ($h !== null) {
-            if ($h < $profile['hum_min']) {
-                $messages[] = 'Humidity is below target — AUTO misting will help reach '.$profile['label'].' needs.';
-            } elseif ($h > $profile['hum_max']) {
-                $messages[] = 'Humidity is very high — ensure fresh air exchange (FAE) to avoid stagnation.';
-            }
+        $tOk = $t !== null && $t >= $profile['temp_min'] && $t <= $profile['temp_max'];
+        $hOk = $h !== null && $h >= $profile['hum_min'] && $h <= $profile['hum_max'];
+
+        if ($t === null) {
+            $messages[] = 'Temperature unavailable.';
+        } elseif ($t < $profile['temp_min']) {
+            $messages[] = sprintf('Temperature low (%.1f °C; target %.0f–%.0f °C).', $t, $profile['temp_min'], $profile['temp_max']);
+        } elseif ($t > $profile['temp_max']) {
+            $messages[] = sprintf('Temperature high (%.1f °C; target %.0f–%.0f °C).', $t, $profile['temp_min'], $profile['temp_max']);
         }
 
-        if ($t !== null && $h !== null
-            && $t >= $profile['temp_min'] && $t <= $profile['temp_max']
-            && $h >= $profile['hum_min'] && $h <= $profile['hum_max']) {
-            return ['status' => 'optimal', 'messages' => ['Conditions are within the ideal band for '.$profile['label'].'.']];
+        if ($h === null) {
+            $messages[] = 'Humidity unavailable.';
+        } elseif ($h < $profile['hum_min']) {
+            $messages[] = sprintf('Humidity low (%.0f%%; target %.0f–%.0f%%).', $h, $profile['hum_min'], $profile['hum_max']);
+        } elseif ($h > $profile['hum_max']) {
+            $messages[] = sprintf('Humidity high (%.0f%%; target %.0f–%.0f%%).', $h, $profile['hum_min'], $profile['hum_max']);
+        }
+
+        if ($tOk && $hOk) {
+            return ['status' => 'in_range', 'messages' => ['Within target range for ' . $profile['label'] . '.']];
         }
 
         return ['status' => count($messages) ? 'attention' : 'unknown', 'messages' => $messages];
     }
 
-    /**
-     * On-demand API Predictive Harvest Forecast endpoint.
-     */
+    /** On-demand API Predictive Harvest Forecast endpoint. */
     public function getHarvestPrediction(Request $request): JsonResponse
     {
         $settings = GrowSetting::singleton();
@@ -218,8 +281,8 @@ class GrowSettingsController extends Controller
 
         if (!$fruitingStartedAt) {
             return response()->json([
-                'success' => false,
-                'message' => 'Fruiting start date not set. Provide fruiting_started_at query parameter or start fruiting in settings.',
+                'success'    => false,
+                'message'    => 'Fruiting start date not set.',
                 'prediction' => null,
             ]);
         }
@@ -237,14 +300,12 @@ class GrowSettingsController extends Controller
         );
 
         return response()->json([
-            'success' => true,
+            'success'    => true,
             'prediction' => $prediction,
         ]);
     }
 
-    /**
-     * API Predictive Analysis & Live External Weather Forecast Metadata.
-     */
+    /** API Predictive Analysis & Live External Weather Forecast Metadata. */
     public function getPredictiveAnalysis(Request $request): JsonResponse
     {
         $forceRefresh = $request->has('refresh') && $request->boolean('refresh');
@@ -253,18 +314,17 @@ class GrowSettingsController extends Controller
         }
 
         $weatherForecast = PredictiveAnalysisService::fetchWeatherForecast($forceRefresh);
-        $whiteAnalysis   = PredictiveAnalysisService::analyzeSpecies('oyster_white');
-        $brownAnalysis   = PredictiveAnalysisService::analyzeSpecies('oyster_brown');
+        $speciesProfiles = [];
+        foreach (MushroomSpeciesCatalog::keys() as $sKey) {
+            $speciesProfiles[$sKey] = PredictiveAnalysisService::analyzeSpecies($sKey);
+        }
 
         return response()->json([
-            'success' => true,
-            'species_profiles' => [
-                'oyster_white' => $whiteAnalysis,
-                'oyster_brown' => $brownAnalysis,
-            ],
-            'weather_forecast' => $weatherForecast,
+            'success'                  => true,
+            'species_profiles'         => $speciesProfiles,
+            'weather_forecast'         => $weatherForecast,
             'base_growth_temp_celsius' => PredictiveAnalysisService::BASE_GROWTH_TEMP_CELSIUS,
-            'description' => 'Multi-Source API Predictive Analysis (Open-Meteo 7-Day Weather Forecast API + Chamber Sensors + Historical Harvest Analytics)',
+            'description'              => 'Multi-Source API Predictive Analysis (Open-Meteo 7-Day Weather Forecast API + Chamber Sensors + Historical Harvest Analytics)',
         ]);
     }
 }

@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class Admin extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
 
     protected $guard = 'admin';
 
@@ -16,6 +17,7 @@ class Admin extends Authenticatable
         'name',
         'email',
         'password',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -26,19 +28,23 @@ class Admin extends Authenticatable
     protected function casts(): array
     {
         return [
-            'password' => 'hashed',
+            'password'  => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
-    /** Always true — every row in this table is an admin. */
     public function isAdmin(): bool
     {
         return true;
     }
 
-    /** Admins are always considered verified. */
     public function isVerified(): bool
     {
         return true;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->is_active !== false;
     }
 }

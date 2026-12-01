@@ -206,7 +206,7 @@ function startLiveClock() {
     setInterval(updateTime, 1000);
 }
 
-// Switch between menu sections (Dashboard / Sensor Data / Incubator / Exports / Diagnostics / Camera)
+// Switch between menu sections (Dashboard / Sensor Readings / Greenhouses / Reports / Activity / Camera / Settings)
 function showSection(section) {
     const overview = document.getElementById('overview-section');
     const history = document.getElementById('history-section');
@@ -214,9 +214,10 @@ function showSection(section) {
     const exportsSec = document.getElementById('exports-section');
     const diagSec = document.getElementById('diagnostics-section');
     const cameraSec = document.getElementById('camera-gallery-section');
+    const settingsSec = document.getElementById('settings-section');
 
     // Hide all sections first
-    [overview, history, incubator, exportsSec, diagSec, cameraSec].forEach(el => {
+    [overview, history, incubator, exportsSec, diagSec, cameraSec, settingsSec].forEach(el => {
         if (el) el.classList.add('d-none');
     });
 
@@ -230,14 +231,20 @@ function showSection(section) {
         renderIncubatorTab();
     } else if (section === 'exports') {
         if (exportsSec) exportsSec.classList.remove('d-none');
+        fetchHarvestLogs();
         loadCorrelationAnalytics();
     } else if (section === 'diagnostics') {
         if (diagSec) diagSec.classList.remove('d-none');
+        runLiveSensorCheck(true);
         loadHardwareDiagnostics();
     } else if (section === 'camera-gallery') {
         if (cameraSec) cameraSec.classList.remove('d-none');
         initCameraStream();
         loadCameraSnapshots();
+    } else if (section === 'settings') {
+        if (settingsSec) settingsSec.classList.remove('d-none');
+        loadSystemSettingsIntoForm();
+        runLiveSensorCheck(true);
     } else {
         if (overview) overview.classList.remove('d-none');
         setTimeout(() => {
@@ -259,6 +266,7 @@ function setSidebarActive(el) {
         'sidebar-history': 'history',
         'sidebar-incubator': 'incubator',
         'sidebar-diagnostics': 'diagnostics',
+        'sidebar-settings': 'settings',
     };
     const sec = el ? map[el.id] : null;
     document.querySelectorAll('.mobile-nav-item[data-section]').forEach(btn => {
@@ -2120,6 +2128,33 @@ async function fetchGrowOverview() {
         const g = await r.json();
         if (!r.ok) return;
 
+        if (g.species_catalog) {
+            syncMushroomCatalogUI(g.species_catalog);
+        }
+        if (g.sensor_check) {
+            updateSensorCheckUI(g.sensor_check);
+        }
+
+        // Enforce Fruiting Phase Lock on main stage controls once Fruiting Phase is active
+        const isFruitingLocked = Boolean(g.fruiting_locked || g.fruiting_started_at);
+        const lockPill = document.getElementById('fruiting-lock-pill');
+        const incStartBtn = document.getElementById('btn-incubation-start');
+        const incClearBtn = document.getElementById('btn-incubation-clear');
+        if (lockPill) lockPill.classList.toggle('d-none', !isFruitingLocked);
+        if (incStartBtn) {
+            incStartBtn.disabled = isFruitingLocked;
+            incStartBtn.title = isFruitingLocked ? 'Locked in Fruiting Phase — end fruiting cycle first to start new incubation' : '';
+        }
+        if (incClearBtn) {
+            incClearBtn.disabled = isFruitingLocked;
+        }
+
+        const rangeBadge = document.getElementById('settings-range-badge');
+        if (rangeBadge && g.targets) {
+            rangeBadge.textContent = g.targets.has_custom_range ? 'Custom Min/Max Active' : 'Variety Default';
+            rangeBadge.className = g.targets.has_custom_range ? 'badge bg-success' : 'badge bg-info text-dark';
+        }
+
         const select = document.getElementById('mushroom-type-select');
         if (select && g.mushroom_type) {
             select.value = g.mushroom_type;
@@ -2630,13 +2665,36 @@ function escapeHtml(s) {
     return d.innerHTML;
 }
 
-// Selectable mushroom types (Oyster Mushroom only: White / Brown).
-// 'oyster_mushroom' is kept as a legacy alias so older records still display.
+// Dynamic mushroom catalog & labels (synced with /api/mushroom-types and /api/grow-settings)
+let MUSHROOM_CATALOG = (typeof window.KABUTECH_SPECIES_CATALOG === 'object' && window.KABUTECH_SPECIES_CATALOG)
+    ? window.KABUTECH_SPECIES_CATALOG
+    : {
+        oyster_white: { key: 'oyster_white', label: 'White Oyster Mushroom', temp_min: 15, temp_max: 24, hum_min: 80, hum_max: 95, incubation_temp_min: 24, incubation_temp_max: 27, incubation_hum_min: 60, incubation_hum_max: 75 },
+        oyster_brown: { key: 'oyster_brown', label: 'Brown Oyster Mushroom', temp_min: 22, temp_max: 30, hum_min: 85, hum_max: 95, incubation_temp_min: 25, incubation_temp_max: 30, incubation_hum_min: 65, incubation_hum_max: 80 }
+    };
+
 const MUSHROOM_LABELS = {
     oyster_white: 'White Oyster Mushroom',
     oyster_brown: 'Brown Oyster Mushroom',
     oyster_mushroom: 'White Oyster Mushroom'
 };
+Object.entries(MUSHROOM_CATALOG).forEach(([k, v]) => {
+    if (v && v.label) MUSHROOM_LABELS[k] = v.label;
+});
+
+function formatGreenhouseName(boxId) {
+    const clean = String(boxId || 'box_a').toLowerCase().trim();
+    if (clean === 'box_b' || clean === 'incubator_b' || clean === 'b') return 'Greenhouse B';
+    if (clean === 'box_c' || clean === 'incubator_c' || clean === 'c') return 'Greenhouse C';
+    return 'Greenhouse A';
+}
+
+function formatGreenhouseCode(boxId) {
+    const clean = String(boxId || 'box_a').toLowerCase().trim();
+    if (clean === 'box_b' || clean === 'incubator_b' || clean === 'b') return 'B';
+    if (clean === 'box_c' || clean === 'incubator_c' || clean === 'c') return 'C';
+    return 'A';
+}
 
 // ── Active Incubator Batches Log (synced with /api/batches in MySQL) ──
 let cachedBatches = [];
@@ -2690,11 +2748,11 @@ async function fetchBatches() {
 // ── Incubator Room Monitor: selected box state ──
 let selectedIncubatorId = 'box_a';
 
-// Base metadata for each incubator box (temp/humidity now come from real API via latestBoxData)
+// Base metadata for standardized Greenhouses A, B, and C
 let allRegisteredBoxes = {
-    box_a: { box_id: 'box_a', name: 'Incubator Box A', mushroom_type: 'oyster_white', stage: 'fruiting' },
-    box_b: { box_id: 'box_b', name: 'Incubator Box B', mushroom_type: 'oyster_white', stage: 'fruiting' },
-    box_c: { box_id: 'box_c', name: 'Incubator Box C', mushroom_type: 'oyster_white', stage: 'fruiting' }
+    box_a: { box_id: 'box_a', name: 'Greenhouse A', mushroom_type: 'oyster_white', stage: 'fruiting', fruiting_locked: true },
+    box_b: { box_id: 'box_b', name: 'Greenhouse B', mushroom_type: 'oyster_white', stage: 'incubation', fruiting_locked: false },
+    box_c: { box_id: 'box_c', name: 'Greenhouse C', mushroom_type: 'oyster_white', stage: 'incubation', fruiting_locked: false }
 };
 
 async function fetchBoxSettings() {
@@ -2712,11 +2770,12 @@ async function fetchBoxSettings() {
 
 function updateIncubatorDropdowns() {
     let html = '';
-    Object.values(allRegisteredBoxes).forEach(box => {
-        html += `<option value="${box.box_id}">${escapeHtml(box.name)}</option>`;
+    ['box_a', 'box_b', 'box_c'].forEach(boxId => {
+        const label = formatGreenhouseName(boxId);
+        html += `<option value="${boxId}">${escapeHtml(label)}</option>`;
     });
 
-    ['batch-incubator', 'overview-batch-incubator', 'manual-box-overview', 'manual-box-history'].forEach(id => {
+    ['batch-incubator', 'overview-batch-incubator', 'manual-box-overview', 'manual-box-history', 'harvest-incubator'].forEach(id => {
         const selectEl = document.getElementById(id);
         if (selectEl && html) {
             const prev = selectEl.value;
@@ -2774,14 +2833,12 @@ function renderIncubatorBoxCards() {
 
         const selectedClass = (boxId === selectedIncubatorId) ? 'selected' : '';
         const staggerDelay = idx * 0.08;
-        const speciesLabel = SPECIES_NAMES[box.mushroom_type] || 'Oyster Mushroom (White)';
-        const isDefault = ['box_a', 'box_b', 'box_c'].includes(boxId);
-
-        const deleteBtn = !isDefault ? `
-            <button class="btn btn-sm btn-outline-danger border-0 p-1 ms-1" title="Delete custom box" onclick="event.stopPropagation(); deleteIncubatorBox('${boxId}');">
-                <i class="fas fa-trash-can"></i>
-            </button>
-        ` : '';
+        const speciesLabel = SPECIES_NAMES[box.mushroom_type] || box.mushroom_type || 'White Oyster Mushroom';
+        const displayBoxName = formatGreenhouseName(boxId);
+        const phaseLocked = Boolean(box.fruiting_locked || box.stage === 'fruiting');
+        const phasePill = phaseLocked
+            ? `<span class="badge bg-warning text-dark ms-1" style="font-size:0.66rem;" title="Locked in Fruiting Phase"><i class="fas fa-lock me-1"></i>Fruiting (${box.temp_min ?? 20}–${box.temp_max ?? 26}°C)</span>`
+            : `<span class="badge bg-info text-dark ms-1" style="font-size:0.66rem;">Incubation</span>`;
 
         return `
         <div class="incubator-box-card ${selectedClass}"
@@ -2790,20 +2847,20 @@ function renderIncubatorBoxCards() {
              style="animation-delay:${staggerDelay}s">
 
             <div class="inc-box-header d-flex justify-content-between align-items-center mb-1">
-                <span class="inc-box-title"><i class="fas fa-box me-1"></i>${escapeHtml(box.name)}</span>
+                <span class="inc-box-title"><i class="fas fa-warehouse me-1"></i>${escapeHtml(displayBoxName)}</span>
                 <div class="d-flex align-items-center gap-1">
                     ${sourceTag}
-                    <button class="btn btn-sm btn-outline-secondary border-0 p-1" title="Configure Box Settings" onclick="event.stopPropagation(); openBoxSettingsModal('${boxId}');">
+                    <button class="btn btn-sm btn-outline-secondary border-0 p-1" title="Configure ${escapeHtml(displayBoxName)}" onclick="event.stopPropagation(); openBoxSettingsModal('${boxId}');">
                         <i class="fas fa-gear text-muted"></i>
                     </button>
-                    ${deleteBtn}
                 </div>
             </div>
 
-            <div class="mb-2">
+            <div class="mb-2 d-flex flex-wrap align-items-center gap-1">
                 <span class="badge badge-solid-emerald text-white" style="font-size:0.72rem; color:#ffffff !important;">
                     <i class="fas fa-seedling me-1"></i>${escapeHtml(speciesLabel)}
                 </span>
+                ${phasePill}
             </div>
 
             <div class="inc-box-sensors">
@@ -2954,35 +3011,56 @@ async function deleteIncubatorBox(boxId) {
     }
 }
 
-function autoFillBoxTargets(mushroomKey) {
-    const targets = {
-        oyster_white: { tMin: 15.0, tMax: 24.0, hMin: 80.0, hMax: 95.0 },
-        oyster_brown: { tMin: 22.0, tMax: 30.0, hMin: 85.0, hMax: 95.0 }
-    };
-    const p = targets[mushroomKey] || targets.oyster_white;
+function syncGreenhouseNameFromSelect(boxId) {
+    const nameInput = document.getElementById('new-box-name');
+    if (nameInput) nameInput.value = formatGreenhouseName(boxId);
+}
+window.syncGreenhouseNameFromSelect = syncGreenhouseNameFromSelect;
+
+function autoFillBoxTargets(mushroomKey, explicitStage = null) {
+    const profile = MUSHROOM_CATALOG[mushroomKey] || MUSHROOM_CATALOG.oyster_white || { temp_min: 15, temp_max: 24, hum_min: 80, hum_max: 95, incubation_temp_min: 24, incubation_temp_max: 27, incubation_hum_min: 60, incubation_hum_max: 75 };
+    const stageSelect = document.getElementById('new-box-stage');
+    const stage = explicitStage || (stageSelect ? stageSelect.value : 'fruiting');
+    const isFruiting = stage === 'fruiting';
+
     const tMin = document.getElementById('new-box-temp-min');
     const tMax = document.getElementById('new-box-temp-max');
     const hMin = document.getElementById('new-box-hum-min');
     const hMax = document.getElementById('new-box-hum-max');
-    if (tMin) tMin.value = p.tMin;
-    if (tMax) tMax.value = p.tMax;
-    if (hMin) hMin.value = p.hMin;
-    if (hMax) hMax.value = p.hMax;
+
+    if (tMin) {
+        tMin.value = isFruiting ? (profile.temp_min ?? 20.0) : (profile.incubation_temp_min ?? 24.0);
+        tMin.readOnly = isFruiting;
+    }
+    if (tMax) {
+        tMax.value = isFruiting ? (profile.temp_max ?? 26.0) : (profile.incubation_temp_max ?? 28.0);
+        tMax.readOnly = isFruiting;
+    }
+    if (hMin) {
+        hMin.value = isFruiting ? (profile.hum_min ?? 80.0) : (profile.incubation_hum_min ?? 65.0);
+        hMin.readOnly = isFruiting;
+    }
+    if (hMax) {
+        hMax.value = isFruiting ? (profile.hum_max ?? 95.0) : (profile.incubation_hum_max ?? 80.0);
+        hMax.readOnly = isFruiting;
+    }
 }
+window.autoFillBoxTargets = autoFillBoxTargets;
+
+function onBoxStageChange(stageValue) {
+    const typeSelect = document.getElementById('new-box-mushroom-type');
+    const lockNotice = document.getElementById('modal-fruiting-lock-notice');
+    if (lockNotice) lockNotice.classList.toggle('d-none', stageValue !== 'fruiting');
+    autoFillBoxTargets(typeSelect ? typeSelect.value : 'oyster_white', stageValue);
+}
+window.onBoxStageChange = onBoxStageChange;
 
 function resetCreateBoxModal() {
-    const createBoxForm = document.getElementById('createBoxForm');
-    if (createBoxForm) createBoxForm.reset();
-    const idInput = document.getElementById('new-box-id');
-    if (idInput) idInput.readOnly = false;
-    const modalTitle = document.getElementById('createBoxModalLabel');
-    if (modalTitle) modalTitle.innerHTML = `<i class="fas fa-box-open me-2 text-success"></i>Add New Incubator Box`;
-    autoFillBoxTargets('oyster_white');
+    openBoxSettingsModal('box_a');
 }
 
 function openBoxSettingsModal(boxId) {
-    const box = allRegisteredBoxes[boxId];
-    if (!box) return;
+    const box = allRegisteredBoxes[boxId] || { box_id: boxId, name: formatGreenhouseName(boxId), mushroom_type: 'oyster_white', stage: 'incubation', fruiting_locked: false };
 
     const idInput = document.getElementById('new-box-id');
     const nameInput = document.getElementById('new-box-name');
@@ -2992,18 +3070,45 @@ function openBoxSettingsModal(boxId) {
     const tMaxInput = document.getElementById('new-box-temp-max');
     const hMinInput = document.getElementById('new-box-hum-min');
     const hMaxInput = document.getElementById('new-box-hum-max');
+    const lockNotice = document.getElementById('modal-fruiting-lock-notice');
 
-    if (idInput) { idInput.value = box.box_id; idInput.readOnly = true; }
-    if (nameInput) nameInput.value = box.name || '';
-    if (typeSelect) typeSelect.value = (box.mushroom_type === 'oyster_brown') ? 'oyster_brown' : 'oyster_white';
-    if (stageSelect) stageSelect.value = box.stage || 'fruiting';
-    if (tMinInput) tMinInput.value = box.temp_min ?? 15.0;
-    if (tMaxInput) tMaxInput.value = box.temp_max ?? 24.0;
-    if (hMinInput) hMinInput.value = box.hum_min ?? 80.0;
-    if (hMaxInput) hMaxInput.value = box.hum_max ?? 95.0;
+    const isLockedFruiting = Boolean(box.fruiting_locked || box.stage === 'fruiting');
+
+    if (idInput) { idInput.value = box.box_id; idInput.disabled = true; }
+    if (nameInput) nameInput.value = formatGreenhouseName(box.box_id);
+    if (typeSelect) typeSelect.value = MUSHROOM_CATALOG[box.mushroom_type] ? box.mushroom_type : 'oyster_white';
+    if (stageSelect) {
+        stageSelect.value = isLockedFruiting ? 'fruiting' : (box.stage || 'incubation');
+        stageSelect.disabled = isLockedFruiting;
+    }
+    if (lockNotice) lockNotice.classList.toggle('d-none', !isLockedFruiting);
+
+    if (isLockedFruiting) {
+        autoFillBoxTargets(typeSelect ? typeSelect.value : 'oyster_white', 'fruiting');
+    } else {
+        if (tMinInput) { tMinInput.value = box.temp_min ?? 24.0; tMinInput.readOnly = false; }
+        if (tMaxInput) { tMaxInput.value = box.temp_max ?? 28.0; tMaxInput.readOnly = false; }
+        if (hMinInput) { hMinInput.value = box.hum_min ?? 65.0; hMinInput.readOnly = false; }
+        if (hMaxInput) { hMaxInput.value = box.hum_max ?? 80.0; hMaxInput.readOnly = false; }
+    }
+
+    // Populate live Humidity & Temperature sensor status inside Configure Greenhouse modal
+    const boxLive = latestBoxData[boxId] || latestBoxData['box_a'] || latestSensorData || null;
+    const sensorStrip = document.getElementById('modal-box-sensor-check');
+    const sensorBadge = document.getElementById('modal-box-sensor-badge');
+    if (sensorStrip) {
+        const tv = boxLive && boxLive.temperature != null ? `${Number(boxLive.temperature).toFixed(1)} °C` : '-- °C';
+        const hv = boxLive && boxLive.humidity != null ? `${Number(boxLive.humidity).toFixed(1)}% RH` : '-- % RH';
+        sensorStrip.textContent = `Temperature: ${tv} | Humidity: ${hv}`;
+    }
+    if (sensorBadge) {
+        const ok = boxLive && (boxLive.temperature != null || boxLive.humidity != null);
+        sensorBadge.textContent = ok ? 'Sensors Active' : 'No Signal';
+        sensorBadge.className = ok ? 'badge bg-success' : 'badge bg-warning text-dark';
+    }
 
     const modalTitle = document.getElementById('createBoxModalLabel');
-    if (modalTitle) modalTitle.innerHTML = `<i class="fas fa-gear me-2 text-success"></i>Configure ${escapeHtml(box.name)}`;
+    if (modalTitle) modalTitle.innerHTML = `<i class="fas fa-warehouse me-2 text-success"></i>Configure ${escapeHtml(formatGreenhouseName(box.box_id))}`;
 
     const modalEl = document.getElementById('createBoxModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
@@ -3050,7 +3155,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const data = await response.json();
                 if (response.ok && data.success) {
-                    showNotification(`New incubator box "${name}" created!`, 'success');
+                    showNotification(data.message || `${formatGreenhouseName(boxId)} settings saved!`, 'success');
                     createBoxForm.reset();
                     
                     const modalEl = document.getElementById('createBoxModal');
@@ -3130,34 +3235,65 @@ function renderBatchesTable() {
 
     const typeLabels = MUSHROOM_LABELS;
 
-    const incubatorLabels = {
-        incubator_a: 'Incubator Room A',
-        incubator_b: 'Incubator Room B',
-        incubator_c: 'Incubator Room C'
-    };
+    tbody.innerHTML = batches.map(b => {
+        const ghLabel = formatGreenhouseName(b.incubator);
+        const stageBadge = b.stage === 'fruiting'
+            ? `<span class="badge bg-warning text-dark"><i class="fas fa-lock me-1"></i>Fruiting (Locked)</span>`
+            : `<span class="badge bg-success">${escapeHtml(b.stage)}</span>`;
+        const promoteBtn = b.stage !== 'fruiting'
+            ? `<button class="btn btn-sm btn-outline-warning py-0 px-2 me-1" title="Enter Fruiting Phase (locks growth phase)" onclick="promoteBatchToFruiting('${b.id}')"><i class="fas fa-lock me-1"></i>Fruiting</button>`
+            : '';
 
-    tbody.innerHTML = batches.map(b => `
+        return `
         <tr>
             <td><strong>${escapeHtml(b.name)}</strong></td>
             <td>${escapeHtml(typeLabels[b.type] || b.type)}</td>
-            <td><span class="badge bg-secondary">${escapeHtml(incubatorLabels[b.incubator] || b.incubator)}</span></td>
+            <td><span class="badge bg-secondary">${escapeHtml(ghLabel)}</span></td>
             <td>${b.bags} bags</td>
             <td>${b.start_date}</td>
-            <td><span class="badge bg-success">${escapeHtml(b.stage)}</span></td>
+            <td>${stageBadge}</td>
             <td>
-                <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" title="Log Harvest for this batch" onclick="openHarvestModalForBatch('${b.id}')">
-                    <i class="fas fa-basket-shopping me-1"></i> Harvest
+                ${promoteBtn}
+                <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" title="Itala ang Ani para sa batch na ito" onclick="openHarvestModalForBatch('${b.id}')">
+                    <i class="fas fa-basket-shopping me-1"></i> Ani
                 </button>
-                <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete batch" onclick="deleteBatch('${b.id}')">
-                    <i class="fas fa-trash-can"></i>
+                <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Move batch to Archive" onclick="deleteBatch('${b.id}')">
+                    <i class="fas fa-box-archive me-1"></i>Archive
                 </button>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
 
+async function promoteBatchToFruiting(id) {
+    if (!confirm('Move this batch to Fruiting Phase? Once in Fruiting Phase, the active growth phase is locked and target temperature is based on fruiting requirements.')) return;
+    try {
+        const res = await fetch(`${API_BASE_URL}/batches/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json',
+            },
+            body: JSON.stringify({ stage: 'fruiting' })
+        });
+        const data = await res.json();
+        if (res.ok && data.success) {
+            await Promise.all([fetchBatches(), fetchBoxSettings()]);
+            renderIncubatorTab();
+            showNotification('Batch locked into Fruiting Phase — greenhouse targets updated!', 'success');
+        } else {
+            showNotification(data.message || 'Could not update growth phase', 'error');
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+window.promoteBatchToFruiting = promoteBatchToFruiting;
+
 async function deleteBatch(id) {
-    if (!confirm('Remove this incubation batch?')) return;
+    if (!confirm('Move this fruiting bag batch to Archive?')) return;
     try {
         const res = await fetch(`${API_BASE_URL}/batches/${encodeURIComponent(id)}`, {
             method: 'DELETE',
@@ -3169,14 +3305,14 @@ async function deleteBatch(id) {
         if (res.ok) {
             await fetchBatches();
             renderIncubatorTab();
-            showNotification('Incubation batch removed successfully', 'success');
+            showNotification('Batch moved to Archive', 'success');
         } else {
             const err = await res.json().catch(() => ({}));
-            showNotification(err.message || 'Could not remove batch', 'danger');
+            showNotification(err.message || 'Could not archive batch', 'danger');
         }
     } catch (e) {
-        console.error('Error deleting batch:', e);
-        showNotification('Network error removing batch.', 'danger');
+        console.error('Error archiving batch:', e);
+        showNotification('Network error archiving batch.', 'danger');
     }
 }
 
@@ -3725,11 +3861,28 @@ async function fetchHarvestLogs() {
         const data = await response.json();
         if (data.success) {
             cachedHarvestLogs = data.logs || [];
+            if (Array.isArray(data.farmers)) {
+                populateReportFarmersFilter(data.farmers);
+            }
             renderHarvestSummary(data.summary);
             applyHarvestSortAndFilter();
         }
     } catch (e) {
         console.error('Error fetching harvest logs:', e);
+    }
+}
+
+function populateReportFarmersFilter(farmers) {
+    const sel = document.getElementById('report-filter-farmer');
+    if (!sel) return;
+    const prev = sel.value || 'all';
+    let html = '<option value="all">All Farmers</option>';
+    farmers.forEach(f => {
+        if (f) html += `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`;
+    });
+    sel.innerHTML = html;
+    if (Array.from(sel.options).some(o => o.value === prev)) {
+        sel.value = prev;
     }
 }
 
@@ -3768,7 +3921,8 @@ function applyHarvestSortAndFilter() {
     const sortBy = document.getElementById('harvest-sort-select')?.value || 'date_desc';
 
     let filtered = (cachedHarvestLogs || []).filter(l => {
-        if (searchQ && !String(l.batch_name || '').toLowerCase().includes(searchQ)) return false;
+        const hay = `${l.batch_name || ''} ${l.farmer_name || ''}`.toLowerCase();
+        if (searchQ && !hay.includes(searchQ)) return false;
         if (speciesF !== 'all' && l.mushroom_type !== speciesF) return false;
         if (flushF !== 'all') {
             const fn = Number(l.flush_number) || 1;
@@ -3819,7 +3973,7 @@ function renderHarvestTable(logs) {
     if (!tbody) return;
 
     if (!logs || logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">No harvest logs recorded yet. Click "Log Harvest" above to record your first yield!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-3">Wala pang naitalang ani (No harvest logs recorded yet). Click "Itala ang Ani" above!</td></tr>`;
         return;
     }
 
@@ -3831,51 +3985,46 @@ function renderHarvestTable(logs) {
             ? `<span class="badge badge-solid-amber text-white">${l.biological_efficiency}%</span>` 
             : `<span class="text-muted small">N/A</span>`;
 
+        const ghCode = l.greenhouse_code || formatGreenhouseCode(l.incubator);
+        const farmerName = l.farmer_name || 'Farm Grower';
+        const spName = l.species_label || speciesNames[l.mushroom_type] || l.mushroom_type;
+
         let climateCell = '';
         if (l.temperature != null && l.humidity != null) {
             let statusBadge = '';
             if (l.climate_status === 'optimal') {
-                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded batch climate is within optimal species target range"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
-            } else if (l.climate_status === 'suboptimal') {
-                statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Sub-optimal</span>`;
+                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded climate is within optimal range"><i class="fas fa-check-circle me-1"></i>Akma</span>`;
+            } else {
+                statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Bantayan</span>`;
             }
 
-            const tempTargetStr = l.best_temp_label || '20–24°C';
-            const humTargetStr = l.best_hum_label || '80–95%';
-
             climateCell = `
-                <div class="d-flex flex-column gap-1">
-                    <div class="d-flex align-items-center justify-content-between">
-                        <span class="fw-bold" style="color: #f1f5f9;"><span style="color: #f87171;">${Number(l.temperature).toFixed(1)}°C</span> &bull; <span style="color: #38bdf8;">${Number(l.humidity).toFixed(1)}% RH</span></span>
-                        ${statusBadge}
-                    </div>
-                    <div style="font-size: 0.72rem; color: #cbd5e1;">
-                        <i class="fas fa-bullseye me-1 text-info"></i>Target: <strong class="text-warning">${escapeHtml(tempTargetStr)}</strong>, <strong class="text-info">${escapeHtml(humTargetStr)}</strong>
-                    </div>
+                <div class="d-flex align-items-center justify-content-between gap-1">
+                    <span class="fw-semibold"><span class="text-danger">${Number(l.temperature).toFixed(1)}°C</span> &bull; <span class="text-info">${Number(l.humidity).toFixed(0)}%</span></span>
+                    ${statusBadge}
                 </div>
             `;
         } else {
-            const tempTargetStr = l.best_temp_label || '20–24°C';
-            climateCell = `
-                <div class="d-flex flex-column">
-                    <span class="small" style="color: #cbd5e1;"><i class="fas fa-circle-question me-1"></i>Unrecorded</span>
-                    <span style="font-size: 0.72rem; color: #cbd5e1;"><i class="fas fa-bullseye me-1 text-info"></i>Target: ${escapeHtml(tempTargetStr)}</span>
-                </div>
-            `;
+            climateCell = `<span class="text-muted small">—</span>`;
         }
 
         return `
             <tr>
-                <td><small class="font-monospace" style="color:#e2e8f0;">${escapeHtml(dateStr)}</small></td>
-                <td><strong style="color:#ffffff;">${escapeHtml(l.batch_name)}</strong></td>
-                <td><span style="color:#f1f5f9;">${escapeHtml(speciesNames[l.mushroom_type] || l.mushroom_type)}</span></td>
-                <td><span class="badge badge-solid-cyan text-white">Flush #${l.flush_number}</span></td>
-                <td><strong class="text-success">${l.weight_grams} g</strong> <small style="color:#94a3b8;">(${l.weight_kg} kg)</small></td>
+                <td><small class="font-monospace">${escapeHtml(dateStr)}</small></td>
+                <td><strong>${escapeHtml(l.batch_name)}</strong></td>
+                <td><span>${escapeHtml(spName)}</span></td>
+                <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">Greenhouse ${escapeHtml(ghCode)}</span></td>
+                <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">${escapeHtml(farmerName)}</span></td>
+                <td><span class="badge badge-solid-cyan text-white">Pitas #${l.flush_number}</span></td>
+                <td><strong class="text-success">${l.weight_grams} g</strong> <small class="text-muted">(${l.weight_kg} kg)</small></td>
                 <td>${beBadge}</td>
                 <td>${climateCell}</td>
-                <td>
-                    <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete harvest record" onclick="deleteHarvestLog(${l.id})">
-                        <i class="fas fa-trash-can"></i>
+                <td class="text-end text-nowrap">
+                    <button class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="Tingnan ang detalye (View full harvest details)" onclick="openViewHarvestModal(${l.id})">
+                        <i class="fas fa-eye me-1"></i>View
+                    </button>
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Ilipat sa Archive (Archive record)" onclick="deleteHarvestLog(${l.id})">
+                        <i class="fas fa-box-archive me-1"></i>Archive
                     </button>
                 </td>
             </tr>
@@ -3883,29 +4032,54 @@ function renderHarvestTable(logs) {
     }).join('');
 }
 
+function openViewHarvestModal(id) {
+    const item = (cachedHarvestLogs || []).find(x => Number(x.id) === Number(id));
+    if (!item) return;
+
+    const setTxt = (elId, val) => {
+        const el = document.getElementById(elId);
+        if (el) el.textContent = val;
+    };
+
+    const spName = item.species_label || MUSHROOM_LABELS[item.mushroom_type] || item.mushroom_type;
+    const ghLabel = item.greenhouse_label || formatGreenhouseName(item.incubator);
+    const subStr = item.substrate_weight_grams != null ? `${item.substrate_weight_grams} g` : '4,000 g (default 4 bags)';
+    const climateStr = (item.temperature != null || item.humidity != null)
+        ? `${item.temperature ?? '--'} °C / ${item.humidity ?? '--'}% RH (Target: ${item.best_temp_label || '20–26°C'})`
+        : 'Not recorded';
+
+    setTxt('vh-batch', `${item.batch_name} (${item.batch_id || '—'})`);
+    setTxt('vh-species', spName);
+    setTxt('vh-greenhouse', ghLabel);
+    setTxt('vh-farmer', item.farmer_name || 'Farm Grower');
+    setTxt('vh-flush', `Pitas #${item.flush_number} (Flush ${item.flush_number})`);
+    setTxt('vh-weight', `${item.weight_grams} g (${item.weight_kg} kg)`);
+    setTxt('vh-substrate', subStr);
+    setTxt('vh-be', item.biological_efficiency != null ? `${item.biological_efficiency}%` : 'N/A');
+    setTxt('vh-climate', climateStr);
+    setTxt('vh-quality', item.quality || 'Klase A (Grade A)');
+    setTxt('vh-date', item.harvested_date_formatted || item.harvested_at || '—');
+    setTxt('vh-notes', item.notes || 'Walang karagdagang tala (No additional notes).');
+
+    const modalEl = document.getElementById('viewHarvestModal');
+    if (modalEl && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+    }
+}
+window.openViewHarvestModal = openViewHarvestModal;
+
 function updateHarvestModalBestClimate() {
     const typeSelect = document.getElementById('harvest-mushroom-type');
-    const badge = document.getElementById('harvest-modal-species-badge');
+    const badge = document.getElementById('harvest-best-species-badge');
     const tempText = document.getElementById('harvest-modal-best-temp');
     const humText = document.getElementById('harvest-modal-best-hum');
     if (!typeSelect) return;
 
     const type = typeSelect.value || 'oyster_white';
-    if (type === 'oyster_brown') {
-        if (badge) {
-            badge.textContent = 'Brown Oyster Species Profile';
-            badge.className = 'badge bg-secondary';
-        }
-        if (tempText) tempText.textContent = '24.0°C – 28.0°C (Fruiting Range 22–30°C)';
-        if (humText) humText.textContent = '85.0% – 95.0% RH (Base 85%)';
-    } else {
-        if (badge) {
-            badge.textContent = 'White Oyster Species Profile';
-            badge.className = 'badge bg-success';
-        }
-        if (tempText) tempText.textContent = '20.0°C – 24.0°C (Fruiting Range 15–24°C)';
-        if (humText) humText.textContent = '80.0% – 95.0% RH (Base 80%)';
-    }
+    const profile = MUSHROOM_CATALOG[type] || MUSHROOM_CATALOG.oyster_white || { label: 'White Oyster Mushroom', temp_min: 15, temp_max: 24, hum_min: 80, hum_max: 95 };
+    if (badge) badge.textContent = profile.label || type;
+    if (tempText) tempText.textContent = `${profile.temp_min} – ${profile.temp_max} °C`;
+    if (humText) humText.textContent = `${profile.hum_min} – ${profile.hum_max} % RH`;
 }
 window.updateHarvestModalBestClimate = updateHarvestModalBestClimate;
 
@@ -3951,7 +4125,7 @@ function useCurrentTelemetryForHarvest(metric) {
 window.useCurrentTelemetryForHarvest = useCurrentTelemetryForHarvest;
 
 async function deleteHarvestLog(id) {
-    if (!confirm('Are you sure you want to delete this harvest record?')) return;
+    if (!confirm('Move this harvest record to Archive? You can restore it anytime in the Admin Archive Panel.')) return;
     try {
         const response = await fetch(`${API_BASE_URL}/harvest-logs/${id}`, {
             method: 'DELETE',
@@ -3961,11 +4135,11 @@ async function deleteHarvestLog(id) {
             }
         });
         if (response.ok) {
-            showNotification('Harvest record removed successfully', 'success');
+            showNotification('Harvest record moved to Archive', 'success');
             fetchHarvestLogs();
         }
     } catch (e) {
-        console.error('Delete harvest error:', e);
+        console.error('Archive harvest error:', e);
     }
 }
 
@@ -4036,6 +4210,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const payload = {
                 batch_name: document.getElementById('harvest-batch-name').value,
                 mushroom_type: document.getElementById('harvest-mushroom-type').value,
+                incubator: document.getElementById('harvest-incubator')?.value || 'box_a',
+                farmer_name: document.getElementById('harvest-farmer-name')?.value || '',
+                quality: document.getElementById('harvest-quality')?.value || 'Klase A (Grade A)',
                 flush_number: parseInt(document.getElementById('harvest-flush-number').value, 10) || 1,
                 weight_grams: parseFloat(document.getElementById('harvest-weight-grams').value) || 0,
                 substrate_weight_grams: parseFloat(document.getElementById('harvest-substrate-weight').value) || null,
@@ -4280,16 +4457,17 @@ async function loadCameraSnapshots() {
 
         let html = '';
         result.data.forEach(item => {
+            const ghName = item.greenhouse_label || formatGreenhouseName(item.box_id);
             html += `
                 <div class="col-md-4 col-sm-6">
                     <div class="card glass-card h-100 overflow-hidden border border-secondary shadow-sm">
-                        <img src="${item.url}" class="card-img-top" alt="Snapshot" style="height: 180px; object-fit: cover; cursor: pointer;" onclick="openSnapshotModal(${item.id}, '${item.url}', '${item.box_id}', '${item.formatted_time}', '${item.notes || ''}')">
+                        <img src="${item.url}" class="card-img-top" alt="Snapshot" style="height: 180px; object-fit: cover; cursor: pointer;" onclick="openSnapshotModal(${item.id}, '${item.url}', '${ghName}', '${item.formatted_time}', '${escapeHtml(item.notes || '')}')">
                         <div class="card-body p-2 d-flex justify-content-between align-items-center">
                             <div>
-                                <small class="fw-bold text-light d-block">${item.formatted_time}</small>
-                                <span class="badge bg-secondary" style="font-size: 0.65rem;">${item.box_id.toUpperCase()}</span>
+                                <small class="fw-bold d-block">${item.formatted_time}</small>
+                                <span class="badge bg-secondary" style="font-size: 0.65rem;">${escapeHtml(ghName)}</span>
                             </div>
-                            <button class="btn btn-sm btn-outline-danger" onclick="deleteSnapshot(${item.id})"><i class="fas fa-trash"></i></button>
+                            <button class="btn btn-sm btn-outline-secondary" title="Archive snapshot" onclick="deleteSnapshot(${item.id})"><i class="fas fa-box-archive me-1"></i>Archive</button>
                         </div>
                     </div>
                 </div>
@@ -4395,7 +4573,7 @@ function openSnapshotModal(id, url, boxId, timeStr, notes) {
 }
 
 async function deleteSnapshot(id) {
-    if (!confirm('Are you sure you want to delete this camera snapshot?')) return;
+    if (!confirm('Move this camera snapshot to Archive?')) return;
     try {
         const response = await fetch(`${API_BASE_URL}/camera/snapshots/${id}`, {
             method: 'DELETE',
@@ -4405,11 +4583,11 @@ async function deleteSnapshot(id) {
             }
         });
         if (response.ok) {
-            showNotification('Snapshot deleted', 'success');
+            showNotification('Snapshot moved to Archive', 'success');
             loadCameraSnapshots();
         }
     } catch (e) {
-        console.error('Delete snapshot error:', e);
+        console.error('Archive snapshot error:', e);
     }
 }
 
@@ -5157,4 +5335,282 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         deferredInstallPrompt = null;
     });
+});
+
+// ══════════════════════════════════════════════════════════════
+// ── Dynamic Mushroom Varieties, Sensor Check & Settings Module ──
+// ══════════════════════════════════════════════════════════════
+function syncMushroomCatalogUI(catalog) {
+    if (!catalog || typeof catalog !== 'object') return;
+    MUSHROOM_CATALOG = catalog;
+    Object.entries(catalog).forEach(([k, v]) => {
+        if (v && v.label) MUSHROOM_LABELS[k] = v.label;
+    });
+
+    const entries = Object.entries(catalog);
+    if (entries.length === 0) return;
+
+    const optionsHtml = entries.map(([k, v]) => `<option value="${escapeHtml(k)}">${escapeHtml(v.label || k)}</option>`).join('');
+
+    document.querySelectorAll('#mushroom-type-select, .mushroom-dynamic-select').forEach(sel => {
+        const prev = sel.value;
+        sel.innerHTML = optionsHtml;
+        if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+            sel.value = prev;
+        }
+    });
+
+    document.querySelectorAll('.mushroom-dynamic-filter').forEach(sel => {
+        const prev = sel.value || 'all';
+        const firstText = sel.options[0]?.textContent || 'All Mushroom Types';
+        sel.innerHTML = `<option value="all">${escapeHtml(firstText)}</option>` + optionsHtml;
+        if (Array.from(sel.options).some(o => o.value === prev)) {
+            sel.value = prev;
+        }
+    });
+}
+
+function updateSensorCheckUI(sc) {
+    if (!sc) return;
+    const tempVal = sc.temperature != null ? `${Number(sc.temperature).toFixed(1)} °C` : '-- °C';
+    const humVal  = sc.humidity != null ? `${Number(sc.humidity).toFixed(1)} % RH` : '-- % RH';
+    const timeLabel = sc.last_reading_at ? `Last reading: ${new Date(sc.last_reading_at).toLocaleTimeString()}` : 'Waiting for reading';
+
+    const inlineEl = document.getElementById('inline-sensor-check-summary');
+    if (inlineEl) {
+        const stateIcon = (sc.temp_sensor_ok && sc.hum_sensor_ok) ? 'fa-circle-check text-success' : 'fa-circle-exclamation text-warning';
+        inlineEl.innerHTML = `<i class="fas ${stateIcon} me-1"></i>Temp: <strong>${tempVal}</strong> &bull; Hum: <strong>${humVal}</strong>`;
+    }
+
+    const sReadout = document.getElementById('settings-live-sensor-readout');
+    if (sReadout) sReadout.textContent = `${tempVal} / ${humVal}`;
+
+    const tValEl = document.getElementById('sensor-check-temp-val');
+    const tTimeEl = document.getElementById('sensor-check-temp-time');
+    const tBadge = document.getElementById('sensor-check-temp-badge');
+    if (tValEl) tValEl.textContent = tempVal;
+    if (tTimeEl) tTimeEl.textContent = `${sc.temp_sensor_status || 'Checked'} • ${timeLabel}`;
+    if (tBadge) {
+        tBadge.textContent = sc.temp_sensor_ok ? (sc.is_live ? 'Online' : 'Standby') : 'No Signal';
+        tBadge.className = sc.temp_sensor_ok ? 'badge bg-success' : 'badge bg-warning text-dark';
+    }
+
+    const hValEl = document.getElementById('sensor-check-hum-val');
+    const hTimeEl = document.getElementById('sensor-check-hum-time');
+    const hBadge = document.getElementById('sensor-check-hum-badge');
+    if (hValEl) hValEl.textContent = humVal;
+    if (hTimeEl) hTimeEl.textContent = `${sc.hum_sensor_status || 'Checked'} • ${timeLabel}`;
+    if (hBadge) {
+        hBadge.textContent = sc.hum_sensor_ok ? (sc.is_live ? 'Online' : 'Standby') : 'No Signal';
+        hBadge.className = sc.hum_sensor_ok ? 'badge bg-success' : 'badge bg-warning text-dark';
+    }
+}
+
+async function runLiveSensorCheck(silent = false) {
+    try {
+        const res = await fetch(`${API_BASE_URL}/grow-settings`, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.sensor_check) {
+            updateSensorCheckUI(data.sensor_check);
+            if (!silent) {
+                const sc = data.sensor_check;
+                showNotification(
+                    `Sensor Check — Temp: ${sc.temperature ?? '--'} °C (${sc.temp_sensor_status}), Humidity: ${sc.humidity ?? '--'}% RH (${sc.hum_sensor_status})`,
+                    (sc.temp_sensor_ok && sc.hum_sensor_ok) ? 'success' : 'warning'
+                );
+            }
+        }
+    } catch (e) {
+        console.error('Sensor check failed:', e);
+    }
+}
+window.runLiveSensorCheck = runLiveSensorCheck;
+
+async function loadSystemSettingsIntoForm() {
+    try {
+        const res = await fetch(`${API_BASE_URL}/system-settings`, { headers: { 'Accept': 'application/json' } });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data.success) return;
+
+        if (data.ranges) {
+            const r = data.ranges;
+            const tMin = document.getElementById('settings-temp-min');
+            const tMax = document.getElementById('settings-temp-max');
+            const hMin = document.getElementById('settings-hum-min');
+            const hMax = document.getElementById('settings-hum-max');
+            if (tMin) tMin.value = r.temp_min_override ?? r.effective_temp_min ?? '';
+            if (tMax) tMax.value = r.temp_max_override ?? r.effective_temp_max ?? '';
+            if (hMin) hMin.value = r.hum_min_override ?? r.effective_hum_min ?? '';
+            if (hMax) hMax.value = r.hum_max_override ?? r.effective_hum_max ?? '';
+        }
+    } catch (e) {
+        console.warn('Could not load system settings:', e);
+    }
+}
+
+function applyBrandingLive(branding) {
+    if (!branding) return;
+    let styleEl = document.getElementById('dynamic-branding-style');
+    if (!styleEl) {
+        styleEl = document.createElement('style');
+        styleEl.id = 'dynamic-branding-style';
+        document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = `
+        :root, html[data-theme="light"], html[data-theme="dark"] {
+            --color-primary: ${branding.primary_hex};
+            --color-primary-dark: ${branding.primary_dark_hex};
+            --color-primary-light: rgba(${branding.primary_rgb}, 0.14);
+            --color-primary-glow: rgba(${branding.primary_rgb}, 0.35);
+            --color-accent: ${branding.accent_hex};
+            --accent: ${branding.primary_hex};
+        }
+    `;
+
+    if (branding.default_theme_mode === 'light' || branding.default_theme_mode === 'dark') {
+        document.documentElement.setAttribute('data-theme', branding.default_theme_mode);
+        try { localStorage.setItem(THEME_STORAGE_KEY, branding.default_theme_mode); } catch (e) {}
+    }
+
+    if (branding.logo_url) {
+        ['header-brand-logo', 'footer-brand-logo', 'settings-logo-preview'].forEach(id => {
+            const img = document.getElementById(id);
+            if (img) img.src = branding.logo_url;
+        });
+    }
+    if (branding.brand_name) {
+        document.title = branding.brand_name;
+        ['header-brand-title', 'footer-brand-title'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = branding.brand_name;
+        });
+    }
+}
+
+async function resetClimateRangeOverrides() {
+    try {
+        const res = await fetch(`${API_BASE_URL}/system-settings`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': csrfToken,
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ reset_ranges: true })
+        });
+        if (res.ok) {
+            await fetchGrowOverview();
+            await loadSystemSettingsIntoForm();
+            showNotification('Temperature & humidity ranges reset to mushroom variety defaults.', 'success');
+        }
+    } catch (e) {
+        console.error(e);
+    }
+}
+window.resetClimateRangeOverrides = resetClimateRangeOverrides;
+
+document.addEventListener('DOMContentLoaded', () => {
+    // 1. Save Min/Max Temperature & Humidity Range form
+    const rangeForm = document.getElementById('climateRangeSettingsForm');
+    if (rangeForm) {
+        rangeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                temp_min_override: document.getElementById('settings-temp-min')?.value || null,
+                temp_max_override: document.getElementById('settings-temp-max')?.value || null,
+                hum_min_override: document.getElementById('settings-hum-min')?.value || null,
+                hum_max_override: document.getElementById('settings-hum-max')?.value || null,
+            };
+            try {
+                const res = await fetch(`${API_BASE_URL}/system-settings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    await fetchGrowOverview();
+                    showNotification('Temperature & Humidity Min/Max range updated!', 'success');
+                } else {
+                    showNotification(data.message || 'Could not save range settings', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error saving climate range.', 'error');
+            }
+        });
+    }
+
+    // 2. Save Theme Color & Logo Branding form
+    const themeLogoForm = document.getElementById('themeLogoSettingsForm');
+    if (themeLogoForm) {
+        themeLogoForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(themeLogoForm);
+            try {
+                const res = await fetch(`${API_BASE_URL}/system-settings`, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: fd
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    applyBrandingLive(data.branding);
+                    showNotification('System theme & logo updated!', 'success');
+                } else {
+                    showNotification(data.message || 'Could not update theme/logo', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error updating theme/logo.', 'error');
+            }
+        });
+    }
+
+    // 3. Admin Add New Mushroom Variety AJAX form
+    const addMushForm = document.getElementById('addMushroomTypeAjaxForm');
+    if (addMushForm) {
+        addMushForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                label: document.getElementById('new-mush-label')?.value.trim(),
+                temp_min: parseFloat(document.getElementById('new-mush-tmin')?.value) || 20,
+                temp_max: parseFloat(document.getElementById('new-mush-tmax')?.value) || 26,
+                hum_min: parseFloat(document.getElementById('new-mush-hmin')?.value) || 80,
+                hum_max: parseFloat(document.getElementById('new-mush-hmax')?.value) || 95,
+            };
+            try {
+                const res = await fetch(`${API_BASE_URL}/mushroom-types`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (res.ok && data.success) {
+                    if (data.catalog) syncMushroomCatalogUI(data.catalog);
+                    addMushForm.reset();
+                    const modalEl = document.getElementById('addMushroomModal');
+                    if (modalEl && typeof bootstrap !== 'undefined') {
+                        bootstrap.Modal.getInstance(modalEl)?.hide();
+                    }
+                    showNotification(data.message || 'Mushroom variety added!', 'success');
+                } else {
+                    showNotification(data.message || 'Could not add mushroom variety', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error adding mushroom variety.', 'error');
+            }
+        });
+    }
 });
