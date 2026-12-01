@@ -3419,6 +3419,60 @@ html[data-theme="light"] .nav-pills .nav-link:not(.active) {
     background: rgba(15, 23, 42, 0.05);
 }
 
+/* ── Unified Temperature & Humidity Card + Aligned Actuator Row ── */
+.overview-top-cards .stat-card {
+    padding: 1.35rem 1.15rem;
+}
+
+.climate-merged-card {
+    justify-content: space-between !important;
+}
+
+.climate-sub-block {
+    background: rgba(15, 23, 42, 0.35);
+    border: 1px solid var(--color-border);
+    transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.climate-sub-block .stat-sparkline-wrap {
+    height: 36px;
+    margin: 0.2rem 0;
+}
+
+.actuator-card {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+}
+
+.actuator-card .stat-icon {
+    margin: 0 auto 0.85rem;
+}
+
+.actuator-card .misting-mode-btn {
+    padding: 0.35rem 0.85rem;
+    font-size: 0.78rem;
+}
+
+.actuator-card .misting-mode-info {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.55rem;
+    padding: 0.45rem 0.65rem;
+}
+
+.actuator-card .last-update {
+    min-height: 18px;
+    margin-top: 0.35rem;
+}
+
+html[data-theme="light"] .climate-sub-block {
+    background: #f8fafc !important;
+    border-color: rgba(15, 23, 42, 0.10);
+}
+
 html[data-theme="light"] code {
     color: #0f766e !important;
     background: rgba(15, 118, 110, 0.08);

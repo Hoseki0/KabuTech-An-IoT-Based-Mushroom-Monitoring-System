@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=44">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=45">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -269,57 +269,62 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
 
     <!-- Overview (Dashboard page only) -->
     <div id="overview-section">
-        <div class="row g-4 mb-4">
-        <div class="col-sm-6 col-lg-4 col-xl">
-            <div class="stat-card" id="temperature-card">
-                <div class="stat-icon"><i class="fas fa-thermometer-half"></i></div>
-                <div class="text-center">
-                    <div class="stat-label">Temperature</div>
-                    <div class="stat-value" id="temperature-value">--<span class="stat-unit">°C</span></div>
-                    <div class="last-update" id="temp-update"></div>
+        <div class="row g-4 mb-4 align-items-stretch overview-top-cards">
+        <!-- 1. Combined Temperature & Humidity Container -->
+        <div class="col-12 col-sm-6 col-lg-3 d-flex">
+            <div class="stat-card climate-merged-card w-100" id="climate-card">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="stat-label mb-0"><i class="fas fa-temperature-half text-danger me-1"></i>Temp &amp; <i class="fas fa-tint text-info mx-1"></i>Humidity</span>
+                    <span class="last-update mt-0" id="temp-update"></span>
+                </div>
 
-                    <!-- Mini Trend Graph (Sparkline) -->
-                    <div class="stat-sparkline-wrap">
-                        <canvas id="temp-sparkline" height="52"></canvas>
+                <!-- Temperature Half -->
+                <div class="climate-sub-block rounded-3 p-2 mb-2" id="temperature-card">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <span class="small fw-semibold text-muted"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature</span>
+                        <div class="stat-value mb-0" id="temperature-value" style="font-size: 1.65rem;">--<span class="stat-unit">°C</span></div>
                     </div>
-                    <div class="stat-mini-metrics d-flex justify-content-between align-items-center">
-                        <span class="stat-metric-pill" title="Lowest recorded temperature in window"><i class="fas fa-arrow-down text-info me-1"></i>Min: <strong id="temp-min-stat">--</strong>°C</span>
+                    <div class="stat-sparkline-wrap my-1">
+                        <canvas id="temp-sparkline" height="36"></canvas>
+                    </div>
+                    <div class="stat-mini-metrics d-flex justify-content-between align-items-center pt-1 mt-1">
+                        <span class="stat-metric-pill" title="Lowest temperature"><i class="fas fa-arrow-down text-info me-1"></i><strong id="temp-min-stat">--</strong>°C</span>
                         <span class="stat-metric-pill" id="temp-trend-pill" title="Temperature trend"><i class="fas fa-minus text-muted me-1" id="temp-trend-icon"></i><span id="temp-trend-stat">Steady</span></span>
-                        <span class="stat-metric-pill" title="Highest recorded temperature in window"><i class="fas fa-arrow-up text-danger me-1"></i>Max: <strong id="temp-max-stat">--</strong>°C</span>
+                        <span class="stat-metric-pill" title="Highest temperature"><i class="fas fa-arrow-up text-danger me-1"></i><strong id="temp-max-stat">--</strong>°C</span>
                     </div>
                 </div>
-            </div>
-        </div>
-        <div class="col-sm-6 col-lg-4 col-xl">
-            <div class="stat-card" id="humidity-card">
-                <div class="stat-icon"><i class="fas fa-tint"></i></div>
-                <div class="text-center">
-                    <div class="stat-label">Humidity</div>
-                    <div class="stat-value" id="humidity-value">--<span class="stat-unit">%</span></div>
-                    <div class="last-update" id="humidity-update"></div>
 
-                    <!-- Mini Trend Graph (Sparkline) -->
-                    <div class="stat-sparkline-wrap">
-                        <canvas id="humidity-sparkline" height="52"></canvas>
+                <!-- Humidity Half -->
+                <div class="climate-sub-block rounded-3 p-2" id="humidity-card">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <span class="small fw-semibold text-muted"><i class="fas fa-tint text-info me-1"></i>Humidity</span>
+                        <div class="stat-value mb-0" id="humidity-value" style="font-size: 1.65rem;">--<span class="stat-unit">%</span></div>
                     </div>
-                    <div class="stat-mini-metrics d-flex justify-content-between align-items-center">
-                        <span class="stat-metric-pill" title="Lowest recorded humidity in window"><i class="fas fa-arrow-down text-warning me-1"></i>Min: <strong id="humidity-min-stat">--</strong>%</span>
+                    <div class="stat-sparkline-wrap my-1">
+                        <canvas id="humidity-sparkline" height="36"></canvas>
+                    </div>
+                    <div class="stat-mini-metrics d-flex justify-content-between align-items-center pt-1 mt-1">
+                        <span class="stat-metric-pill" title="Lowest humidity"><i class="fas fa-arrow-down text-warning me-1"></i><strong id="humidity-min-stat">--</strong>%</span>
                         <span class="stat-metric-pill" id="humidity-trend-pill" title="Humidity trend"><i class="fas fa-minus text-muted me-1" id="humidity-trend-icon"></i><span id="humidity-trend-stat">Steady</span></span>
-                        <span class="stat-metric-pill" title="Highest recorded humidity in window"><i class="fas fa-arrow-up text-primary me-1"></i>Max: <strong id="humidity-max-stat">--</strong>%</span>
+                        <span class="stat-metric-pill" title="Highest humidity"><i class="fas fa-arrow-up text-primary me-1"></i><strong id="humidity-max-stat">--</strong>%</span>
                     </div>
+                    <div class="d-none" id="humidity-update"></div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-lg-4 col-xl">
-            <div class="stat-card" id="misting-card">
-                <div class="stat-icon"><i class="fas fa-spray-can"></i></div>
-                <div class="text-center">
+
+        <!-- 2. Misting System Card -->
+        <div class="col-12 col-sm-6 col-lg-3 d-flex">
+            <div class="stat-card actuator-card w-100" id="misting-card">
+                <div class="actuator-card-top text-center">
+                    <div class="stat-icon"><i class="fas fa-spray-can"></i></div>
                     <div class="stat-label">Misting System</div>
                     <div class="stat-value" id="misting-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="misting-badge">Auto Ready</span>
+                </div>
 
-                    <!-- Misting Mode Buttons: Auto & Manual -->
-                    <div class="misting-mode-selector-wrapper mt-3 mb-2">
+                <div class="actuator-card-bottom text-center mt-auto pt-2">
+                    <div class="misting-mode-selector-wrapper mb-2">
                         <div class="misting-mode-selector" role="group" aria-label="Misting Control Mode">
                             <button type="button" class="misting-mode-btn active" id="misting-mode-auto-btn" onclick="setMistingMode('auto')" title="Switch to Automatic misting">
                                 <i class="fas fa-robot me-1"></i> Auto
@@ -330,8 +335,8 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                     </div>
 
-                    <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="misting-btn" onclick="toggleMisting()" title="Maintains ideal humidity in Auto mode. Click to turn ON or OFF in Manual mode.">
+                    <div class="d-flex flex-column align-items-center">
+                        <button class="control-btn auto-standby w-100" id="misting-btn" onclick="toggleMisting()" title="Maintains ideal humidity in Auto mode. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
@@ -342,17 +347,19 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 </div>
             </div>
         </div>
-        <!-- Ventilation Fan Card -->
-        <div class="col-sm-6 col-lg-6 col-xl">
-            <div class="stat-card" id="fan-card">
-                <div class="stat-icon"><i class="fas fa-fan"></i></div>
-                <div class="text-center">
+
+        <!-- 3. Ventilation Fan Card -->
+        <div class="col-12 col-sm-6 col-lg-3 d-flex">
+            <div class="stat-card actuator-card w-100" id="fan-card">
+                <div class="actuator-card-top text-center">
+                    <div class="stat-icon"><i class="fas fa-fan"></i></div>
                     <div class="stat-label">Ventilation Fan</div>
                     <div class="stat-value" id="fan-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="fan-badge">Auto Ready</span>
+                </div>
 
-                    <!-- Fan Mode Buttons: Auto & Manual -->
-                    <div class="misting-mode-selector-wrapper mt-3 mb-2">
+                <div class="actuator-card-bottom text-center mt-auto pt-2">
+                    <div class="misting-mode-selector-wrapper mb-2">
                         <div class="misting-mode-selector" role="group" aria-label="Fan Control Mode">
                             <button type="button" class="misting-mode-btn active" id="fan-mode-auto-btn" onclick="setFanMode('auto')" title="Switch Ventilation Fan to Automatic mode">
                                 <i class="fas fa-robot me-1"></i> Auto
@@ -363,8 +370,8 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                     </div>
 
-                    <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="fan-btn" onclick="toggleFan()" title="Circulates fresh air automatically. Click to turn ON or OFF in Manual mode.">
+                    <div class="d-flex flex-column align-items-center">
+                        <button class="control-btn auto-standby w-100" id="fan-btn" onclick="toggleFan()" title="Circulates fresh air automatically. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
@@ -375,29 +382,31 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 </div>
             </div>
         </div>
-        <!-- Cooling System Card -->
-        <div class="col-sm-6 col-lg-6 col-xl">
-            <div class="stat-card" id="cooler-card">
-                <div class="stat-icon"><i class="fas fa-snowflake"></i></div>
-                <div class="text-center">
-                    <div class="stat-label">Cooling System</div>
+
+        <!-- 4. Air Cooler Card (Aligned with Misting System & Ventilation Fan) -->
+        <div class="col-12 col-sm-6 col-lg-3 d-flex">
+            <div class="stat-card actuator-card w-100" id="cooler-card">
+                <div class="actuator-card-top text-center">
+                    <div class="stat-icon"><i class="fas fa-snowflake"></i></div>
+                    <div class="stat-label">Air Cooler</div>
                     <div class="stat-value" id="cooler-status" style="font-size: 1.8rem;">AUTO</div>
                     <span class="status-badge status-auto" id="cooler-badge">Auto Ready</span>
+                </div>
 
-                    <!-- Cooler Mode Buttons: Auto & Manual -->
-                    <div class="misting-mode-selector-wrapper mt-3 mb-2">
-                        <div class="misting-mode-selector" role="group" aria-label="Cooling System Control Mode">
-                            <button type="button" class="misting-mode-btn active" id="cooler-mode-auto-btn" onclick="setCoolerMode('auto')" title="Switch Cooling System to Automatic cooling">
+                <div class="actuator-card-bottom text-center mt-auto pt-2">
+                    <div class="misting-mode-selector-wrapper mb-2">
+                        <div class="misting-mode-selector" role="group" aria-label="Air Cooler Control Mode">
+                            <button type="button" class="misting-mode-btn active" id="cooler-mode-auto-btn" onclick="setCoolerMode('auto')" title="Switch Air Cooler to Automatic cooling">
                                 <i class="fas fa-robot me-1"></i> Auto
                             </button>
-                            <button type="button" class="misting-mode-btn" id="cooler-mode-manual-btn" onclick="setCoolerMode('manual')" title="Switch Cooling System to Manual control">
+                            <button type="button" class="misting-mode-btn" id="cooler-mode-manual-btn" onclick="setCoolerMode('manual')" title="Switch Air Cooler to Manual control">
                                 <i class="fas fa-hand-pointer me-1"></i> Manual
                             </button>
                         </div>
                     </div>
 
-                    <div class="d-flex flex-column align-items-center mt-1">
-                        <button class="control-btn auto-standby" id="cooler-btn" onclick="toggleCooler()" title="Cools chamber automatically when warm. Click to turn ON or OFF in Manual mode.">
+                    <div class="d-flex flex-column align-items-center">
+                        <button class="control-btn auto-standby w-100" id="cooler-btn" onclick="toggleCooler()" title="Cools chamber automatically when warm. Click to turn ON or OFF in Manual mode.">
                             <i class="fas fa-robot me-2"></i>Auto Regulating
                         </button>
                         <div class="misting-mode-info">
@@ -2472,14 +2481,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=44"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=45"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v44) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v45) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v44') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v45') {
                     caches.delete(name);
                 }
             });
