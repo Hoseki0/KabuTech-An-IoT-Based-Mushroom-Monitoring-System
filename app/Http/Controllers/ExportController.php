@@ -63,6 +63,11 @@ class ExportController extends Controller
         $farmer    = trim((string) $request->query('farmer_name', ''));
         $flush     = $request->query('flush_number');
         $search    = trim((string) $request->query('search', ''));
+        $tempMin   = $request->query('temp_min');
+        $tempMax   = $request->query('temp_max');
+        $humMin    = $request->query('hum_min');
+        $humMax    = $request->query('hum_max');
+        $quality   = trim((string) $request->query('quality', ''));
 
         $query = HarvestLog::orderBy('harvested_at', 'desc');
 
@@ -97,6 +102,21 @@ class ExportController extends Controller
         }
         if ($search !== '') {
             $query->where('batch_name', 'like', '%' . $search . '%');
+        }
+        if ($tempMin !== null && $tempMin !== '') {
+            $query->where('temperature', '>=', (float) $tempMin);
+        }
+        if ($tempMax !== null && $tempMax !== '') {
+            $query->where('temperature', '<=', (float) $tempMax);
+        }
+        if ($humMin !== null && $humMin !== '') {
+            $query->where('humidity', '>=', (float) $humMin);
+        }
+        if ($humMax !== null && $humMax !== '') {
+            $query->where('humidity', '<=', (float) $humMax);
+        }
+        if ($quality !== '' && $quality !== 'all') {
+            $query->where('quality', $quality);
         }
 
         return $query;
@@ -363,18 +383,27 @@ class ExportController extends Controller
             ['label' => 'Farmers Included', 'value' => (string) max(1, $records->pluck('farmer_name')->filter()->unique()->count())],
         ];
 
-        $columns = ['Date', 'Batch', 'Variety', 'Greenhouse', 'Farmer', 'Pitas', 'Weight (g)', 'BE %', 'Climate'];
-        $rows = $records->map(fn ($r) => [
-            $r->harvested_at ? $r->harvested_at->format('M d, Y') : '--',
-            $r->batch_name,
-            MushroomSpeciesCatalog::profile($r->mushroom_type)['label'] ?? $r->mushroom_type,
-            MushroomSpeciesCatalog::greenhouseCode($r->incubator),
-            $r->farmer_name ?: 'Farm Grower',
-            '#' . $r->flush_number,
-            number_format((float) $r->weight_grams, 1),
-            $r->biological_efficiency !== null ? number_format((float) $r->biological_efficiency, 1) . '%' : '--',
-            ($r->temperature !== null ? number_format((float) $r->temperature, 1) . '°C' : '--') . ' / ' . ($r->humidity !== null ? number_format((float) $r->humidity, 0) . '%' : '--'),
-        ])->all();
+        $allCols = [
+            'date'       => ['Date', fn ($r) => $r->harvested_at ? $r->harvested_at->format('M d, Y') : '--'],
+            'batch'      => ['Batch', fn ($r) => $r->batch_name],
+            'variety'    => ['Variety', fn ($r) => MushroomSpeciesCatalog::profile($r->mushroom_type)['label'] ?? $r->mushroom_type],
+            'greenhouse' => ['Greenhouse', fn ($r) => MushroomSpeciesCatalog::greenhouseCode($r->incubator)],
+            'farmer'     => ['Farmer', fn ($r) => $r->farmer_name ?: 'Farm Grower'],
+            'pitas'      => ['Pitas', fn ($r) => '#' . $r->flush_number],
+            'weight'     => ['Weight (g)', fn ($r) => number_format((float) $r->weight_grams, 1)],
+            'be'         => ['BE %', fn ($r) => $r->biological_efficiency !== null ? number_format((float) $r->biological_efficiency, 1) . '%' : '--'],
+            'climate'    => ['Climate', fn ($r) => ($r->temperature !== null ? number_format((float) $r->temperature, 1) . '°C' : '--') . ' / ' . ($r->humidity !== null ? number_format((float) $r->humidity, 0) . '%' : '--')],
+        ];
+        $reqCols = array_filter(array_map('trim', explode(',', (string) $request->query('columns', ''))));
+        $selectedKeys = !empty($reqCols) ? array_values(array_intersect(array_keys($allCols), $reqCols)) : array_keys($allCols);
+        if (empty($selectedKeys)) {
+            $selectedKeys = array_keys($allCols);
+        }
+
+        $columns = array_map(fn ($k) => $allCols[$k][0], $selectedKeys);
+        $rows = $records->map(function ($r) use ($selectedKeys, $allCols) {
+            return array_map(fn ($k) => $allCols[$k][1]($r), $selectedKeys);
+        })->all();
 
         $pdf = Pdf::loadView('reports.pdf', [
             'title'        => 'Mushroom Harvest & Yield Report',

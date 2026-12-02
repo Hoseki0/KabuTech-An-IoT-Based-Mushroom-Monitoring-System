@@ -91,6 +91,11 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <button class="header-icon-btn d-none" type="button" id="btn-install-pwa" aria-label="Install app" title="Install KabuTech App">
                 <i class="fas fa-download text-success"></i>
             </button>
+            <!-- Language Selector (English / Tagalog) -->
+            <select id="languageSelect" class="form-select form-select-sm" style="width:auto; min-width:96px; font-size:0.78rem; padding-top:0.25rem; padding-bottom:0.25rem;" aria-label="Language" title="Language / Wika">
+                <option value="en">EN</option>
+                <option value="tl">TL (Tagalog)</option>
+            </select>
             <!-- Light / Dark mode toggle -->
             <button class="header-icon-btn theme-toggle-btn" type="button" id="themeToggleBtn" aria-label="Switch to light mode" title="Switch to light mode">
                 <i class="fas fa-sun" id="themeToggleIcon"></i>
@@ -208,7 +213,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-exports" onclick="showSection('exports'); setSidebarActive(this); return false;">
                     <span class="sidebar-icon"><i class="fas fa-file-export"></i></span>
-                    <span class="sidebar-label">Reports &amp; Filters</span>
+                    <span class="sidebar-label">Reports</span>
                 </a>
             </li>
             <li>
@@ -513,106 +518,59 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         <span class="badge mush-badge is-good" id="ml-badge-status" style="font-size:0.75rem;"><i class="fas fa-cloud-sun-rain me-1"></i> API Forecast Active</span>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-success py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="collapse" data-bs-target="#overviewBatchCollapse" aria-expanded="false" aria-controls="overviewBatchCollapse">
-                            <i class="fas fa-plus me-1"></i> Register Batch
-                        </button>
                         <button type="button" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size:0.76rem;" data-bs-toggle="modal" data-bs-target="#apiForecastModal"><i class="fas fa-cloud-sun me-1"></i> API Forecast</button>
                     </div>
                 </div>
                 <div class="card-body">
-                    <!-- STEP 1: MUSHROOM TYPE SELECTION FIRST (+ Admin Add Mushroom Type) -->
-                    <div class="row g-3 align-items-end mb-3">
-                        <div class="col-md-5">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label for="mushroom-type-select" class="form-label small fw-semibold mb-0"><i class="fas fa-seedling me-1 text-success"></i>1. Mushroom Type Selection</label>
-                                <a href="#" onclick="showSection('settings'); setSidebarActive(document.getElementById('sidebar-settings')); return false;" class="small text-decoration-none" style="font-size:0.72rem;"><i class="fas fa-sliders me-1"></i>Temp/Humidity Range</a>
-                            </div>
-                            <div class="d-flex gap-2">
-                                <select class="form-select form-select-sm flex-grow-1" id="mushroom-type-select">
-                                    <?php foreach ($speciesCatalog as $sKey => $sp): ?>
-                                        <option value="<?php echo e($sKey); ?>" <?php echo $growSingleton->mushroom_type === $sKey ? 'selected' : ''; ?>><?php echo e($sp['label']); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
-                                <?php if ($isUserAdmin): ?>
-                                <button type="button" class="btn btn-sm btn-outline-success text-nowrap" data-bs-toggle="modal" data-bs-target="#addMushroomModal" title="Admin: Add new mushroom type">
-                                    <i class="fas fa-plus me-1"></i>Add Type
-                                </button>
-                                <?php endif; ?>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small mb-0">Growth Phase</label>
-                                <span class="badge bg-warning text-dark d-none" id="fruiting-lock-pill" style="font-size:0.68rem;"><i class="fas fa-lock me-1"></i>Fruiting Locked</span>
-                            </div>
-                            <div class="d-flex gap-1 flex-wrap">
-                                <button type="button" class="btn btn-sm btn-stage-outline flex-fill" id="btn-incubation-start">Start Incubation</button>
-                                <button type="button" class="btn btn-sm btn-success flex-fill" id="btn-fruiting-start">Start Fruiting</button>
-                                <button type="button" class="btn btn-sm btn-stage-outline" id="btn-fruiting-clear" title="End current cycle">Reset</button>
-                                <button type="button" class="d-none" id="btn-incubation-clear"></button>
-                            </div>
-                        </div>
-                        <div class="col-md-3 text-md-end">
-                            <span class="badge rounded-pill" id="env-status-badge">—</span>
-                            <div class="small text-muted mt-1" style="font-size:0.72rem;" id="inline-sensor-check-summary">
-                                <i class="fas fa-microchip me-1 text-success"></i>Sensors: Checking…
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- STEP 2: MANUAL ENTRY DIRECTLY AFTER MUSHROOM TYPE -->
-                    <div class="p-3 rounded border border-secondary mb-3" id="overviewManualSensorCollapse" style="background: rgba(16, 185, 129, 0.05);">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                            <span class="small fw-semibold"><i class="fas fa-pen-to-square me-1 text-warning"></i>2. Manual Entry — Temperature &amp; Humidity</span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="fillManualSensorFromLive('overview')" title="Auto-fill current live sensor values">
-                                <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Sensor Reading
-                            </button>
-                        </div>
-                        <form id="overviewManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-3 col-sm-6">
-                                <label for="manual-temp-overview" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
-                                <input type="number" id="manual-temp-overview" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
-                            </div>
-                            <div class="col-md-3 col-sm-6">
-                                <label for="manual-hum-overview" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
-                                <input type="number" id="manual-hum-overview" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
-                            </div>
-                            <div class="col-md-3 col-sm-6">
-                                <label for="manual-box-overview" class="form-label small mb-1">Greenhouse</label>
-                                <select id="manual-box-overview" class="form-select form-select-sm">
-                                    <option value="box_a">A (Greenhouse A)</option>
-                                    <option value="box_b">B (Greenhouse B)</option>
-                                    <option value="box_c">C (Greenhouse C)</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 col-sm-6 d-flex gap-1">
-                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Manual Entry</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <div class="collapse mt-3" id="overviewBatchCollapse">
-                        <div class="p-3 rounded border border-secondary" style="background: rgba(16, 185, 129, 0.05);">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <span class="small fw-semibold text-success"><i class="fas fa-folder-plus me-1"></i>Register New Fruiting Bag Batch</span>
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeCollapsePanel('overviewBatchCollapse')">
-                                    <i class="fas fa-times me-1"></i>Close
-                                </button>
-                            </div>
-                            <form id="overviewBatchForm" class="row g-2 align-items-end">
-                                <div class="col-md-3 col-sm-6">
-                                    <label for="overview-batch-type" class="form-label small mb-1">Mushroom Type</label>
-                                    <select id="overview-batch-type" class="form-select form-select-sm mushroom-dynamic-select">
+                    <!-- STEP 1: MERGED MUSHROOM TYPE SELECTION + REGISTER NEW FRUITING BAG BATCH -->
+                    <div class="p-3 rounded border border-secondary mb-3" style="background: rgba(16, 185, 129, 0.04);">
+                        <div class="row g-3 align-items-end mb-3">
+                            <div class="col-md-5">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label for="mushroom-type-select" class="form-label small fw-semibold mb-0"><i class="fas fa-seedling me-1 text-success"></i>1. Mushroom Type &amp; Fruiting Batch</label>
+                                    <a href="#" onclick="showSection('settings'); setSidebarActive(document.getElementById('sidebar-settings')); return false;" class="small text-decoration-none" style="font-size:0.72rem;"><i class="fas fa-sliders me-1"></i>Temp/Humidity Range</a>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <select class="form-select form-select-sm flex-grow-1" id="mushroom-type-select">
                                         <?php foreach ($speciesCatalog as $sKey => $sp): ?>
-                                            <option value="<?php echo e($sKey); ?>"><?php echo e($sp['label']); ?></option>
+                                            <option value="<?php echo e($sKey); ?>" <?php echo $growSingleton->mushroom_type === $sKey ? 'selected' : ''; ?>><?php echo e($sp['label']); ?></option>
                                         <?php endforeach; ?>
                                     </select>
+                                    <?php if ($isUserAdmin): ?>
+                                    <button type="button" class="btn btn-sm btn-outline-success text-nowrap" data-bs-toggle="modal" data-bs-target="#addMushroomModal" title="Admin: Add new mushroom type">
+                                        <i class="fas fa-plus me-1"></i>Add Type
+                                    </button>
+                                    <?php endif; ?>
                                 </div>
-                                <div class="col-md-3 col-sm-6">
+                            </div>
+                            <div class="col-md-4">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label small mb-0">Growth Phase</label>
+                                    <span class="badge bg-warning text-dark d-none" id="fruiting-lock-pill" style="font-size:0.68rem;"><i class="fas fa-lock me-1"></i>Fruiting Locked</span>
+                                </div>
+                                <div class="d-flex gap-1 flex-wrap">
+                                    <button type="button" class="btn btn-sm btn-stage-outline flex-fill" id="btn-incubation-start">Start Incubation</button>
+                                    <button type="button" class="btn btn-sm btn-success flex-fill" id="btn-fruiting-start">Start Fruiting</button>
+                                    <button type="button" class="btn btn-sm btn-stage-outline" id="btn-fruiting-clear" title="End current cycle">Reset</button>
+                                    <button type="button" class="d-none" id="btn-incubation-clear"></button>
+                                </div>
+                            </div>
+                            <div class="col-md-3 text-md-end">
+                                <span class="badge rounded-pill" id="env-status-badge">—</span>
+                                <div class="small text-muted mt-1" style="font-size:0.72rem;" id="inline-sensor-check-summary">
+                                    <i class="fas fa-microchip me-1 text-success"></i>Sensors: Checking…
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-top border-secondary border-opacity-25">
+                            <div class="small fw-semibold text-success mb-2"><i class="fas fa-folder-plus me-1"></i>Register New Fruiting Bag Batch (uses selected Mushroom Type above)</div>
+                            <form id="overviewBatchForm" class="row g-2 align-items-end">
+                                <div class="col-md-5 col-sm-6">
                                     <label for="overview-batch-name" class="form-label small mb-1">Fruiting Bag Group (Batch)</label>
                                     <input type="text" id="overview-batch-name" class="form-control form-control-sm" placeholder="e.g. Batch A1" required>
                                 </div>
-                                <div class="col-md-2 col-sm-6">
+                                <div class="col-md-3 col-sm-6">
                                     <label for="overview-batch-incubator" class="form-label small mb-1">Greenhouse</label>
                                     <select id="overview-batch-incubator" class="form-select form-select-sm">
                                         <option value="box_a">Greenhouse A</option>
@@ -624,11 +582,58 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     <label for="overview-batch-bags" class="form-label small mb-1">Fruiting Bags (Max 5)</label>
                                     <input type="number" id="overview-batch-bags" class="form-control form-control-sm" min="1" max="5" value="5" required>
                                 </div>
-                                <div class="col-md-2 d-flex gap-1">
-                                    <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Register</button>
+                                <div class="col-md-2 col-sm-6 d-flex gap-1">
+                                    <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Register</button>
                                 </div>
                             </form>
                         </div>
+                    </div>
+
+                    <!-- STEP 2: MANUAL ENTRY DIRECTLY AFTER MUSHROOM TYPE & BATCH -->
+                    <div class="p-3 rounded border border-secondary mb-3" id="overviewManualSensorCollapse" style="background: rgba(16, 185, 129, 0.05);">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <span class="small fw-semibold"><i class="fas fa-pen-to-square me-1 text-warning"></i>2. Manual Entry — Temperature &amp; Humidity</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="fillManualSensorFromLive('overview')" title="Auto-fill current live sensor values">
+                                <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Sensor Reading
+                            </button>
+                        </div>
+                        <form id="overviewManualSensorForm" class="row g-2 align-items-end">
+                            <div class="col-md-3 col-6">
+                                <label for="manual-temp-overview" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
+                                <input type="number" id="manual-temp-overview" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-hum-overview" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
+                                <input type="number" id="manual-hum-overview" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-box-overview" class="form-label small mb-1">Greenhouse</label>
+                                <select id="manual-box-overview" class="form-select form-select-sm">
+                                    <option value="box_a">A (Greenhouse A)</option>
+                                    <option value="box_b">B (Greenhouse B)</option>
+                                    <option value="box_c">C (Greenhouse C)</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-tmin-overview" class="form-label small mb-1">Min Temp to Maintain (°C)</label>
+                                <input type="number" id="manual-tmin-overview" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 20.0">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-tmax-overview" class="form-label small mb-1">Max Temp to Maintain (°C)</label>
+                                <input type="number" id="manual-tmax-overview" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 26.0">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-hmin-overview" class="form-label small mb-1">Min Humidity to Maintain (%)</label>
+                                <input type="number" id="manual-hmin-overview" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 80">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-hmax-overview" class="form-label small mb-1">Max Humidity to Maintain (%)</label>
+                                <input type="number" id="manual-hmax-overview" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 95">
+                            </div>
+                            <div class="col-md-3 col-6 d-flex gap-1">
+                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Manual Entry</button>
+                            </div>
+                        </form>
                     </div>
                     <hr class="border-secondary opacity-25 my-3">
 
@@ -802,15 +807,15 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                             </div>
                         </div>
                         <form id="historyManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-3 col-sm-6">
+                            <div class="col-md-3 col-6">
                                 <label for="manual-temp-history" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
                                 <input type="number" id="manual-temp-history" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
                             </div>
-                            <div class="col-md-3 col-sm-6">
+                            <div class="col-md-3 col-6">
                                 <label for="manual-hum-history" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
                                 <input type="number" id="manual-hum-history" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
                             </div>
-                            <div class="col-md-3 col-sm-6">
+                            <div class="col-md-3 col-6">
                                 <label for="manual-box-history" class="form-label small mb-1">Greenhouse</label>
                                 <select id="manual-box-history" class="form-select form-select-sm">
                                     <option value="box_a">Greenhouse A</option>
@@ -818,7 +823,23 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     <option value="box_c">Greenhouse C</option>
                                 </select>
                             </div>
-                            <div class="col-md-3 col-sm-6 d-flex gap-1">
+                            <div class="col-md-3 col-6">
+                                <label for="manual-tmin-history" class="form-label small mb-1">Min Temp to Maintain (°C)</label>
+                                <input type="number" id="manual-tmin-history" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 20.0">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-tmax-history" class="form-label small mb-1">Max Temp to Maintain (°C)</label>
+                                <input type="number" id="manual-tmax-history" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 26.0">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-hmin-history" class="form-label small mb-1">Min Humidity to Maintain (%)</label>
+                                <input type="number" id="manual-hmin-history" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 80">
+                            </div>
+                            <div class="col-md-3 col-6">
+                                <label for="manual-hmax-history" class="form-label small mb-1">Max Humidity to Maintain (%)</label>
+                                <input type="number" id="manual-hmax-history" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 95">
+                            </div>
+                            <div class="col-md-3 col-6 d-flex gap-1">
                                 <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Save Reading</button>
                                 <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('historyManualSensorCollapse')">Cancel</button>
                             </div>
@@ -1272,12 +1293,12 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
 
     </div><!-- /#incubator-section -->
 
-    <!-- Reports & Filters Section -->
+    <!-- Reports Section -->
     <div class="row mt-4 d-none" id="exports-section">
         <div class="col-12 mb-4">
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="fw-semibold"><i class="fas fa-file-export me-2 text-primary"></i>Reports &amp; Filtering Center</span>
+                    <span class="fw-semibold" id="reports-card-title"><i class="fas fa-file-export me-2 text-primary"></i>Reports</span>
                     <span class="badge bg-success text-wrap">PDF, Excel &amp; CSV Ready</span>
                 </div>
                 <div class="card-body">
@@ -1375,6 +1396,36 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                                 <option value="3+">3rd+ Pitas (#3+)</option>
                                             </select>
                                         </div>
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label small">Min Temp (°C)</label>
+                                            <input type="number" step="0.5" name="temp_min" id="rep-harv-tmin" class="form-control form-control-sm" placeholder="Any" oninput="renderLiveReportPreview()">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label small">Max Temp (°C)</label>
+                                            <input type="number" step="0.5" name="temp_max" id="rep-harv-tmax" class="form-control form-control-sm" placeholder="Any" oninput="renderLiveReportPreview()">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label small">Min Hum (%)</label>
+                                            <input type="number" step="1" name="hum_min" id="rep-harv-hmin" class="form-control form-control-sm" placeholder="Any" oninput="renderLiveReportPreview()">
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <label class="form-label small">Max Hum (%)</label>
+                                            <input type="number" step="1" name="hum_max" id="rep-harv-hmax" class="form-control form-control-sm" placeholder="Any" oninput="renderLiveReportPreview()">
+                                        </div>
+                                        <div class="col-12">
+                                            <label class="form-label small d-block mb-1">Columns to Display &amp; Export (Select what you want to see)</label>
+                                            <div class="d-flex flex-wrap gap-2" id="report-columns-selector">
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="date" checked onchange="renderLiveReportPreview()"> Date</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="batch" checked onchange="renderLiveReportPreview()"> Batch</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="variety" checked onchange="renderLiveReportPreview()"> Variety</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="greenhouse" checked onchange="renderLiveReportPreview()"> Greenhouse</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="farmer" checked onchange="renderLiveReportPreview()"> Farmer</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="pitas" checked onchange="renderLiveReportPreview()"> Pitas</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="weight" checked onchange="renderLiveReportPreview()"> Weight (g)</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="be" checked onchange="renderLiveReportPreview()"> BE %</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="climate" checked onchange="renderLiveReportPreview()"> Climate</label>
+                                            </div>
+                                        </div>
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-4">
@@ -1400,16 +1451,17 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0">
-                                <thead class="table-light">
+                                <thead class="table-light" id="report-live-preview-thead">
                                     <tr>
                                         <th>Date</th>
                                         <th>Batch</th>
-                                        <th>Mushroom Variety</th>
+                                        <th>Variety</th>
                                         <th>Greenhouse</th>
                                         <th>Farmer</th>
-                                        <th>Pitas #</th>
-                                        <th>Fresh Weight</th>
+                                        <th>Pitas</th>
+                                        <th>Weight (g)</th>
                                         <th>BE %</th>
+                                        <th>Climate</th>
                                     </tr>
                                 </thead>
                                 <tbody id="report-live-preview-tbody">
@@ -1893,7 +1945,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
 <!-- ── View Harvested Mushroom Details Modal ── -->
 <div class="modal fade" id="viewHarvestModal" tabindex="-1" aria-labelledby="viewHarvestModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content glass-card border border-secondary">
+    <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
       <div class="modal-header border-bottom border-secondary">
         <h5 class="modal-title fw-bold" id="viewHarvestModalLabel">
           <i class="fas fa-eye me-2 text-info"></i>Detalye ng Ani (Harvested Mushroom Details)

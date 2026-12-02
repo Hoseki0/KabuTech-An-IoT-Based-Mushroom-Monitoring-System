@@ -2829,7 +2829,7 @@ function renderIncubatorBoxCards() {
 
         const sourceTag = connected
             ? `<span class="inc-box-live-tag"><span class="inc-box-live-dot"></span>Active</span>`
-            : `<span class="inc-box-live-tag" style="color:#e2e8f0;border-color:rgba(255,255,255,0.2);background:rgba(255,255,255,0.08);">Standby</span>`;
+            : `<span class="inc-box-live-tag is-standby">Standby</span>`;
 
         const selectedClass = (boxId === selectedIncubatorId) ? 'selected' : '';
         const staggerDelay = idx * 0.08;
@@ -3214,7 +3214,7 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             submitNewBatchForm({
                 nameInputId: 'overview-batch-name',
-                typeInputId: 'overview-batch-type',
+                typeInputId: 'mushroom-type-select',
                 incubatorInputId: 'overview-batch-incubator',
                 bagsInputId: 'overview-batch-bags',
                 formEl: overviewBatchForm,
@@ -3231,6 +3231,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 tempInputId: 'manual-temp-overview',
                 humInputId: 'manual-hum-overview',
                 boxInputId: 'manual-box-overview',
+                tMinInputId: 'manual-tmin-overview',
+                tMaxInputId: 'manual-tmax-overview',
+                hMinInputId: 'manual-hmin-overview',
+                hMaxInputId: 'manual-hmax-overview',
                 formEl: overviewManualSensorForm,
                 collapseId: 'overviewManualSensorCollapse',
             });
@@ -3245,6 +3249,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 tempInputId: 'manual-temp-history',
                 humInputId: 'manual-hum-history',
                 boxInputId: 'manual-box-history',
+                tMinInputId: 'manual-tmin-history',
+                tMaxInputId: 'manual-tmax-history',
+                hMinInputId: 'manual-hmin-history',
+                hMaxInputId: 'manual-hmax-history',
                 formEl: historyManualSensorForm,
                 collapseId: 'historyManualSensorCollapse',
             });
@@ -3268,10 +3276,14 @@ function fillManualSensorFromLive(scope) {
 }
 window.fillManualSensorFromLive = fillManualSensorFromLive;
 
-async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, formEl, collapseId }) {
+async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, tMinInputId, tMaxInputId, hMinInputId, hMaxInputId, formEl, collapseId }) {
     const tempVal = parseFloat(document.getElementById(tempInputId)?.value);
     const humVal  = parseFloat(document.getElementById(humInputId)?.value);
     const boxId   = document.getElementById(boxInputId)?.value || 'box_a';
+    const tMinRaw = tMinInputId ? (document.getElementById(tMinInputId)?.value ?? '').trim() : '';
+    const tMaxRaw = tMaxInputId ? (document.getElementById(tMaxInputId)?.value ?? '').trim() : '';
+    const hMinRaw = hMinInputId ? (document.getElementById(hMinInputId)?.value ?? '').trim() : '';
+    const hMaxRaw = hMaxInputId ? (document.getElementById(hMaxInputId)?.value ?? '').trim() : '';
 
     if (isNaN(tempVal) || isNaN(humVal)) {
         showNotification('Please enter valid temperature and humidity values.', 'warning');
@@ -3302,21 +3314,50 @@ async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, for
             return;
         }
 
+        const hasRangeInput = tMinRaw !== '' || tMaxRaw !== '' || hMinRaw !== '' || hMaxRaw !== '';
+        if (hasRangeInput) {
+            await fetch(`${API_BASE_URL}/system-settings`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    temp_min_override: tMinRaw !== '' ? parseFloat(tMinRaw) : null,
+                    temp_max_override: tMaxRaw !== '' ? parseFloat(tMaxRaw) : null,
+                    hum_min_override:  hMinRaw !== '' ? parseFloat(hMinRaw) : null,
+                    hum_max_override:  hMaxRaw !== '' ? parseFloat(hMaxRaw) : null,
+                }),
+            });
+        }
+
         await Promise.all([
             fetchSensorData(),
             fetchBoxesData(),
             fetchHistory(),
             fetchGrowOverview(),
+            loadSystemSettingsIntoForm(),
         ]);
 
-        if (formEl) formEl.reset();
+        if (formEl) {
+            const tEl = document.getElementById(tempInputId);
+            const hEl = document.getElementById(humInputId);
+            if (tEl) tEl.value = '';
+            if (hEl) hEl.value = '';
+        }
         const collapseEl = document.getElementById(collapseId);
-        if (collapseEl && typeof bootstrap !== 'undefined') {
+        if (collapseEl && collapseId !== 'overviewManualSensorCollapse' && typeof bootstrap !== 'undefined') {
             const bsCollapse = bootstrap.Collapse.getInstance(collapseEl);
             if (bsCollapse) bsCollapse.hide();
         }
 
-        showNotification(`Manual reading saved (${tempVal.toFixed(1)} °C, ${humVal.toFixed(1)}% RH)!`, 'success');
+        showNotification(
+            hasRangeInput
+                ? `Manual reading (${tempVal.toFixed(1)} °C, ${humVal.toFixed(1)}% RH) & maintained target range saved!`
+                : `Manual reading saved (${tempVal.toFixed(1)} °C, ${humVal.toFixed(1)}% RH)!`,
+            'success'
+        );
     } catch (err) {
         console.error('Error saving manual sensor reading:', err);
         showNotification('Network error saving manual reading.', 'danger');
@@ -3535,6 +3576,12 @@ function openExportReport(reportType, format) {
             if (v !== null && String(v).trim() !== '') {
                 params.set(k, String(v).trim());
             }
+        }
+    }
+    if (!isSensor) {
+        const checkedCols = Array.from(document.querySelectorAll('.rep-col-toggle:checked')).map(cb => cb.value);
+        if (checkedCols.length > 0) {
+            params.set('columns', checkedCols.join(','));
         }
     }
 
@@ -5238,6 +5285,7 @@ async function runLiveSensorCheck(silent = false) {
     }
 }
 function renderLiveReportPreview() {
+    const thead = document.getElementById('report-live-preview-thead');
     const tbody = document.getElementById('report-live-preview-tbody');
     const countEl = document.getElementById('rep-preview-count');
     if (!tbody) return;
@@ -5248,6 +5296,29 @@ function renderLiveReportPreview() {
     const mushF  = document.getElementById('report-filter-mushroom')?.value || 'all';
     const farmF  = document.getElementById('report-filter-farmer')?.value || 'all';
     const flushF = document.getElementById('rep-harv-flush')?.value || 'all';
+    const tMinRaw = document.getElementById('rep-harv-tmin')?.value ?? '';
+    const tMaxRaw = document.getElementById('rep-harv-tmax')?.value ?? '';
+    const hMinRaw = document.getElementById('rep-harv-hmin')?.value ?? '';
+    const hMaxRaw = document.getElementById('rep-harv-hmax')?.value ?? '';
+
+    const colMap = {
+        date:       { label: 'Date',       cell: r => `<td><small class="font-monospace">${escapeHtml(r.harvested_date_formatted || (r.harvested_at ? r.harvested_at.slice(0, 10) : '—'))}</small></td>` },
+        batch:      { label: 'Batch',      cell: r => `<td><strong>${escapeHtml(r.batch_name)}</strong></td>` },
+        variety:    { label: 'Variety',    cell: r => `<td>${escapeHtml(r.species_label || MUSHROOM_LABELS[r.mushroom_type] || r.mushroom_type)}</td>` },
+        greenhouse: { label: 'Greenhouse', cell: r => `<td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(r.greenhouse_code || formatGreenhouseCode(r.incubator))}</span></td>` },
+        farmer:     { label: 'Farmer',     cell: r => `<td>${escapeHtml(r.farmer_name || 'Farm Grower')}</td>` },
+        pitas:      { label: 'Pitas',      cell: r => `<td>Pitas #${r.flush_number}</td>` },
+        weight:     { label: 'Weight (g)', cell: r => `<td><strong class="text-success">${r.weight_grams} g</strong></td>` },
+        be:         { label: 'BE %',       cell: r => `<td>${r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—'}</td>` },
+        climate:    { label: 'Climate',    cell: r => `<td><small>${r.temperature != null ? `${Number(r.temperature).toFixed(1)}°C` : '—'} / ${r.humidity != null ? `${Number(r.humidity).toFixed(0)}%` : '—'}</small></td>` },
+    };
+
+    const checked = Array.from(document.querySelectorAll('.rep-col-toggle:checked')).map(cb => cb.value);
+    const activeCols = checked.length > 0 ? checked.filter(k => colMap[k]) : Object.keys(colMap);
+
+    if (thead) {
+        thead.innerHTML = `<tr>${activeCols.map(k => `<th>${colMap[k].label}</th>`).join('')}</tr>`;
+    }
 
     const rows = (cachedHarvestLogs || []).filter(l => {
         const dStr = l.harvested_at ? String(l.harvested_at).slice(0, 10) : '';
@@ -5260,32 +5331,21 @@ function renderLiveReportPreview() {
             const fn = Number(l.flush_number) || 1;
             if (flushF === '3+' ? fn < 3 : fn !== Number(flushF)) return false;
         }
+        if (tMinRaw !== '' && (l.temperature == null || Number(l.temperature) < Number(tMinRaw))) return false;
+        if (tMaxRaw !== '' && (l.temperature == null || Number(l.temperature) > Number(tMaxRaw))) return false;
+        if (hMinRaw !== '' && (l.humidity == null || Number(l.humidity) < Number(hMinRaw))) return false;
+        if (hMaxRaw !== '' && (l.humidity == null || Number(l.humidity) > Number(hMaxRaw))) return false;
         return true;
     });
 
     if (countEl) countEl.textContent = `${rows.length} matching record${rows.length === 1 ? '' : 's'}`;
 
     if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">No harvest records match the selected filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${activeCols.length}" class="text-center text-muted py-3">No harvest records match the selected filters.</td></tr>`;
         return;
     }
 
-    tbody.innerHTML = rows.slice(0, 15).map(r => {
-        const dateStr = r.harvested_date_formatted || (r.harvested_at ? r.harvested_at.slice(0, 10) : '—');
-        const ghCode  = r.greenhouse_code || formatGreenhouseCode(r.incubator);
-        const spName  = r.species_label || MUSHROOM_LABELS[r.mushroom_type] || r.mushroom_type;
-        const beText  = r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—';
-        return `<tr>
-            <td><small class="font-monospace">${escapeHtml(dateStr)}</small></td>
-            <td><strong>${escapeHtml(r.batch_name)}</strong></td>
-            <td>${escapeHtml(spName)}</td>
-            <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(ghCode)}</span></td>
-            <td>${escapeHtml(r.farmer_name || 'Farm Grower')}</td>
-            <td>Pitas #${r.flush_number}</td>
-            <td><strong class="text-success">${r.weight_grams} g</strong></td>
-            <td>${beText}</td>
-        </tr>`;
-    }).join('');
+    tbody.innerHTML = rows.slice(0, 15).map(r => `<tr>${activeCols.map(k => colMap[k].cell(r)).join('')}</tr>`).join('');
 }
 window.renderLiveReportPreview = renderLiveReportPreview;
 
@@ -5308,6 +5368,17 @@ async function loadSystemSettingsIntoForm() {
             if (tMax) tMax.value = r.temp_max_override ?? r.effective_temp_max ?? '';
             if (hMin) hMin.value = r.hum_min_override ?? r.effective_hum_min ?? '';
             if (hMax) hMax.value = r.hum_max_override ?? r.effective_hum_max ?? '';
+
+            ['overview', 'history'].forEach(scope => {
+                const mtMin = document.getElementById(`manual-tmin-${scope}`);
+                const mtMax = document.getElementById(`manual-tmax-${scope}`);
+                const mhMin = document.getElementById(`manual-hmin-${scope}`);
+                const mhMax = document.getElementById(`manual-hmax-${scope}`);
+                if (mtMin && !mtMin.value) mtMin.value = r.temp_min_override ?? r.effective_temp_min ?? '';
+                if (mtMax && !mtMax.value) mtMax.value = r.temp_max_override ?? r.effective_temp_max ?? '';
+                if (mhMin && !mhMin.value) mhMin.value = r.hum_min_override ?? r.effective_hum_min ?? '';
+                if (mhMax && !mhMax.value) mhMax.value = r.hum_max_override ?? r.effective_hum_max ?? '';
+            });
         }
     } catch (e) {
         console.warn('Could not load system settings:', e);
@@ -5477,4 +5548,83 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+
+    // 4. Language Selector (English / Tagalog) & Preload Maintained Ranges
+    loadSystemSettingsIntoForm();
+
+    const langSelect = document.getElementById('languageSelect');
+    const savedLang = localStorage.getItem('kabutech-lang') || 'en';
+    if (langSelect) {
+        langSelect.value = savedLang;
+        langSelect.addEventListener('change', (e) => {
+            const nextLang = e.target.value === 'tl' ? 'tl' : 'en';
+            localStorage.setItem('kabutech-lang', nextLang);
+            applyLanguage(nextLang);
+            showNotification(
+                nextLang === 'tl' ? 'Wika ay pinalitan sa Tagalog.' : 'Language switched to English.',
+                'info'
+            );
+        });
+    }
+    applyLanguage(savedLang);
 });
+
+const KABUTECH_I18N = {
+    en: {
+        '#sidebar-dashboard .sidebar-label': 'Dashboard',
+        '#sidebar-incubator .sidebar-label': 'Greenhouses (A, B, C)',
+        '#sidebar-camera-gallery .sidebar-label': 'Live Camera',
+        '#sidebar-history .sidebar-label': 'Sensor Readings',
+        '#sidebar-exports .sidebar-label': 'Reports',
+        '#sidebar-diagnostics .sidebar-label': 'Sensor Check & Activity',
+        '#sidebar-settings .sidebar-label': 'Settings & Theme',
+        '#sidebar-admin .sidebar-label': 'Admin Panel',
+        '.dashboard-title': 'KabuTech Smart Chamber',
+        '.dashboard-subtitle': 'Real-Time Mushroom Farm Monitoring & Control',
+        '#climate-card .stat-label': 'Climate Monitor',
+        '#misting-card .stat-label': 'Misting System',
+        '#fan-card .stat-label': 'Ventilation Fan',
+        '#cooler-card .stat-label': 'Air Cooler',
+        '#btn-incubation-start': 'Start Incubation',
+        '#btn-fruiting-start': 'Start Fruiting',
+        '#btn-fruiting-clear': 'Reset',
+        '#reports-card-title': 'Reports',
+    },
+    tl: {
+        '#sidebar-dashboard .sidebar-label': 'Tahanan',
+        '#sidebar-incubator .sidebar-label': 'Mga Greenhouse (A, B, C)',
+        '#sidebar-camera-gallery .sidebar-label': 'Live na Kamera',
+        '#sidebar-history .sidebar-label': 'Mga Sukat ng Sensor',
+        '#sidebar-exports .sidebar-label': 'Mga Ulat',
+        '#sidebar-diagnostics .sidebar-label': 'Pagsusuri ng Sensor',
+        '#sidebar-settings .sidebar-label': 'Mga Setting at Tema',
+        '#sidebar-admin .sidebar-label': 'Panel ng Admin',
+        '.dashboard-title': 'KabuTech Smart Chamber',
+        '.dashboard-subtitle': 'Real-Time na Pagsubaybay at Kontrol ng Kabutehan',
+        '#climate-card .stat-label': 'Monitor ng Klima',
+        '#misting-card .stat-label': 'Sistema ng Pag-amog',
+        '#fan-card .stat-label': 'Bentilador',
+        '#cooler-card .stat-label': 'Pampalamig',
+        '#btn-incubation-start': 'Simulan ang Inkubasyon',
+        '#btn-fruiting-start': 'Simulan ang Pamumunga',
+        '#btn-fruiting-clear': 'I-reset',
+        '#reports-card-title': 'Mga Ulat',
+    },
+};
+
+function applyLanguage(lang) {
+    const dict = KABUTECH_I18N[lang] || KABUTECH_I18N.en;
+    document.documentElement.setAttribute('lang', lang === 'tl' ? 'tl' : 'en');
+    Object.entries(dict).forEach(([selector, text]) => {
+        const el = document.querySelector(selector);
+        if (!el) return;
+        const icon = el.querySelector('i');
+        if (icon) {
+            const iconHtml = icon.outerHTML;
+            el.innerHTML = `${iconHtml} ${text}`;
+        } else {
+            el.textContent = text;
+        }
+    });
+}
+window.applyLanguage = applyLanguage;

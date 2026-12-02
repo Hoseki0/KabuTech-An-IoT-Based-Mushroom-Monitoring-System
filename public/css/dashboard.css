@@ -2486,16 +2486,23 @@ body.auth-layout h2, body.auth-layout .h5 {
 
 .inc-box-live-tag {
     font-size: 0.6rem;
+    font-weight: 600;
     color: #4caf50;
     background: rgba(76,175,80,0.12);
     border: 1px solid rgba(76,175,80,0.25);
-    padding: 0.1rem 0.4rem;
+    padding: 0.14rem 0.45rem;
     border-radius: 4px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     display: flex;
     align-items: center;
     gap: 0.3rem;
+}
+
+.inc-box-live-tag.is-standby {
+    color: #e2e8f0;
+    background: rgba(255,255,255,0.08);
+    border-color: rgba(255,255,255,0.22);
 }
 
 .inc-box-live-dot {
@@ -3006,9 +3013,22 @@ html[data-theme="light"] .incubator-box-card.selected {
     background: rgba(5, 150, 105, 0.07);
 }
 
-html[data-theme="light"] .inc-box-status-badge.active,
+html[data-theme="light"] .inc-box-status-badge.active {
+    background: #047857 !important;
+    color: #ffffff !important;
+    border-color: #065f46 !important;
+}
+
 html[data-theme="light"] .inc-box-live-tag {
-    color: #047857;
+    color: #065f46 !important;
+    background: rgba(16, 185, 129, 0.14) !important;
+    border-color: rgba(5, 150, 105, 0.35) !important;
+}
+
+html[data-theme="light"] .inc-box-live-tag.is-standby {
+    color: #334155 !important;
+    background: #e2e8f0 !important;
+    border-color: #cbd5e1 !important;
 }
 
 html[data-theme="light"] .inc-box-live-dot {
@@ -3016,13 +3036,15 @@ html[data-theme="light"] .inc-box-live-dot {
 }
 
 html[data-theme="light"] .inc-box-status-badge.idle {
-    background: rgba(15, 23, 42, 0.05);
-    color: #64748b;
-    border-color: rgba(15, 23, 42, 0.10);
+    background: #e2e8f0 !important;
+    color: #1e293b !important;
+    border-color: #cbd5e1 !important;
 }
 
 html[data-theme="light"] .inc-box-status-badge.harvest {
-    color: #1d4ed8;
+    background: #0369a1 !important;
+    color: #ffffff !important;
+    border-color: #075985 !important;
 }
 
 html[data-theme="light"] .inc-box-demo-tag {
@@ -3478,6 +3500,40 @@ html[data-theme="light"] code {
     background: rgba(15, 118, 110, 0.08);
     padding: 0.1rem 0.35rem;
     border-radius: 4px;
+}
+
+/* ── View Harvest Modal Readability (Dark & Light Mode) ── */
+#viewHarvestModal .modal-content {
+    background: var(--color-surface-solid) !important;
+    color: var(--color-text) !important;
+}
+
+#viewHarvestModal .modal-title,
+#viewHarvestModal .list-group-item,
+#viewHarvestModal .list-group-item strong,
+#viewHarvestModal #vh-notes {
+    color: var(--color-text);
+}
+
+#viewHarvestModal .list-group-item {
+    border-color: var(--color-border) !important;
+}
+
+html:not([data-theme="light"]) #viewHarvestModal .list-group-item .text-muted {
+    color: #cbd5e1 !important;
+}
+
+html:not([data-theme="light"]) #viewHarvestModal .list-group-item strong:not([class*="text-"]),
+html:not([data-theme="light"]) #viewHarvestModal #vh-notes {
+    color: #f8fafc !important;
+}
+
+html[data-theme="light"] #viewHarvestModal .list-group-item .text-muted {
+    color: #475569 !important;
+}
+
+html[data-theme="light"] #viewHarvestModal .btn-close {
+    filter: none !important;
 }
 
 @media (max-width: 768px) {

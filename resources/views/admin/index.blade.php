@@ -394,10 +394,10 @@
         </div>
     </div>
 
-    {{-- ── 4. CUSTOMIZABLE SYSTEM THEME, LOGO & CLIMATE RANGE SETTINGS ── --}}
+    {{-- ── 4. CUSTOMIZABLE SYSTEM THEME & LOGO ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-branding">
         <div class="card-header">
-            <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>System Theme, Logo &amp; Default Climate Ranges</span>
+            <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>System Theme &amp; Logo</span>
         </div>
         <div class="card-body">
             <form method="post" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="row g-3">
@@ -441,31 +441,8 @@
                     <div class="small text-muted">Active logo &amp; theme color apply across Dashboard, Login, and Admin pages.</div>
                 </div>
 
-                <div class="col-12"><hr class="border-secondary my-1"></div>
-
-                <div class="col-md-3 col-6">
-                    <label class="form-label small">Min Temperature (°C)</label>
-                    <input type="number" step="0.5" name="temp_min_override" class="form-control form-control-sm" value="{{ $growSettings->temp_min_override }}" placeholder="Species default">
-                </div>
-                <div class="col-md-3 col-6">
-                    <label class="form-label small">Max Temperature (°C)</label>
-                    <input type="number" step="0.5" name="temp_max_override" class="form-control form-control-sm" value="{{ $growSettings->temp_max_override }}" placeholder="Species default">
-                </div>
-                <div class="col-md-3 col-6">
-                    <label class="form-label small">Min Humidity (%)</label>
-                    <input type="number" step="1" name="hum_min_override" class="form-control form-control-sm" value="{{ $growSettings->hum_min_override }}" placeholder="Species default">
-                </div>
-                <div class="col-md-3 col-6">
-                    <label class="form-label small">Max Humidity (%)</label>
-                    <input type="number" step="1" name="hum_max_override" class="form-control form-control-sm" value="{{ $growSettings->hum_max_override }}" placeholder="Species default">
-                </div>
-
-                <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="form-check">
-                        <input class="form-check-input" type="checkbox" name="reset_ranges" value="1" id="resetRangesCheck">
-                        <label class="form-check-label small text-muted" for="resetRangesCheck">Clear custom min/max overrides and use automatic mushroom variety defaults</label>
-                    </div>
-                    <button type="submit" class="btn btn-sm btn-success px-4"><i class="fas fa-save me-1"></i>Save Branding &amp; Ranges</button>
+                <div class="col-12 d-flex justify-content-end align-items-center flex-wrap gap-2">
+                    <button type="submit" class="btn btn-sm btn-success px-4"><i class="fas fa-save me-1"></i>Save Theme &amp; Logo</button>
                 </div>
             </form>
         </div>
