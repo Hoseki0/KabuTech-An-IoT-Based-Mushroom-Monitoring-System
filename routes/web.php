@@ -74,10 +74,8 @@ Route::middleware('auth.any')->group(function () {
     Route::put('/api/batches/{id}',           [BatchController::class, 'update'])->whereNumber('id');
     Route::delete('/api/batches/{id}',        [BatchController::class, 'destroy'])->whereNumber('id');
 
-    // Multi-Box Settings API
+    // Standardized Greenhouses (A, B, C) Read-Only Status API
     Route::get('/api/box-settings',           [BoxSettingController::class, 'index']);
-    Route::post('/api/box-settings',          [BoxSettingController::class, 'update']);
-    Route::delete('/api/box-settings/{box_id}', [BoxSettingController::class, 'destroy']);
 
 
     // Hardware Diagnostics API

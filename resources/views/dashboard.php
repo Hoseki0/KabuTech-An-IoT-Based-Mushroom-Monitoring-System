@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=46">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=47">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -1995,85 +1995,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
   </div>
 </div>
 
-<!-- ── Configure Greenhouse (A, B, C) Modal with Fruiting Lock & Live Sensor Check ── -->
-<div class="modal fade" id="createBoxModal" tabindex="-1" aria-labelledby="createBoxModalLabel" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
-      <div class="modal-header border-bottom border-secondary">
-        <h5 class="modal-title fw-bold" id="createBoxModalLabel">
-          <i class="fas fa-warehouse me-2 text-success"></i>Configure Greenhouse
-        </h5>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <form id="createBoxForm">
-        <div class="modal-body">
-          <!-- Live Sensor Checking Strip inside Configure Greenhouse -->
-          <div class="p-2 rounded border border-secondary mb-3 d-flex justify-content-between align-items-center small">
-            <div>
-              <span class="fw-semibold d-block"><i class="fas fa-stethoscope text-success me-1"></i>Live Sensor Checking</span>
-              <span class="text-muted" id="modal-box-sensor-check">Temp: -- °C | Humidity: -- % RH</span>
-            </div>
-            <span class="badge bg-success" id="modal-box-sensor-badge">Online</span>
-          </div>
-
-          <div class="alert alert-warning py-2 px-3 small d-none" id="modal-fruiting-lock-notice">
-            <i class="fas fa-lock me-1"></i><strong>Fruiting Phase Locked:</strong> Once a batch enters the Fruiting Phase, the growth phase is locked and target temperature is automatically based on fruiting phase requirements.
-          </div>
-
-          <div class="row g-3">
-            <div class="col-md-6">
-              <label for="new-box-id" class="form-label small">Greenhouse</label>
-              <select id="new-box-id" class="form-select form-select-sm" onchange="syncGreenhouseNameFromSelect(this.value)" required>
-                <option value="box_a">Greenhouse A</option>
-                <option value="box_b">Greenhouse B</option>
-                <option value="box_c">Greenhouse C</option>
-              </select>
-              <input type="hidden" id="new-box-name" value="Greenhouse A">
-            </div>
-            <div class="col-md-6">
-              <label for="new-box-mushroom-type" class="form-label small">Mushroom Variety</label>
-              <select id="new-box-mushroom-type" class="form-select form-select-sm mushroom-dynamic-select" onchange="autoFillBoxTargets(this.value)" required>
-                <?php foreach ($speciesCatalog as $sKey => $sp): ?>
-                  <option value="<?php echo e($sKey); ?>"><?php echo e($sp['label']); ?></option>
-                <?php endforeach; ?>
-              </select>
-            </div>
-            <div class="col-md-12">
-              <label for="new-box-stage" class="form-label small">Active Growth Phase</label>
-              <select id="new-box-stage" class="form-select form-select-sm" onchange="onBoxStageChange(this.value)">
-                <option value="incubation">Incubation Phase</option>
-                <option value="fruiting">Fruiting Phase (Locks Phase &amp; Auto-Sets Fruiting Temp)</option>
-              </select>
-            </div>
-            <div class="col-md-6">
-              <label for="new-box-temp-min" class="form-label small">Min Temperature (°C)</label>
-              <input type="number" id="new-box-temp-min" class="form-control form-control-sm" step="0.5" value="15.0">
-            </div>
-            <div class="col-md-6">
-              <label for="new-box-temp-max" class="form-label small">Max Temperature (°C)</label>
-              <input type="number" id="new-box-temp-max" class="form-control form-control-sm" step="0.5" value="24.0">
-            </div>
-            <div class="col-md-6">
-              <label for="new-box-hum-min" class="form-label small">Min Humidity (%)</label>
-              <input type="number" id="new-box-hum-min" class="form-control form-control-sm" step="1.0" value="80.0">
-            </div>
-            <div class="col-md-6">
-              <label for="new-box-hum-max" class="form-label small">Max Humidity (%)</label>
-              <input type="number" id="new-box-hum-max" class="form-control form-control-sm" step="1.0" value="95.0">
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer border-top border-secondary">
-          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-sm btn-success px-4">
-            <i class="fas fa-save me-1"></i> Save Greenhouse Settings
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-
 <!-- ── API Predictive Analysis & Weather Forecast Modal ── -->
 <div class="modal fade" id="apiForecastModal" tabindex="-1" aria-labelledby="apiForecastModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -2327,14 +2248,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=46"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=47"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v46) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v47) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v46') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v47') {
                     caches.delete(name);
                 }
             });
