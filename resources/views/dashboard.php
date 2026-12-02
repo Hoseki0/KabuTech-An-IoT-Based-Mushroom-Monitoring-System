@@ -91,11 +91,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <button class="header-icon-btn d-none" type="button" id="btn-install-pwa" aria-label="Install app" title="Install KabuTech App">
                 <i class="fas fa-download text-success"></i>
             </button>
-            <!-- Language Selector (English / Tagalog) -->
-            <select id="languageSelect" class="form-select form-select-sm" style="width:auto; min-width:96px; font-size:0.78rem; padding-top:0.25rem; padding-bottom:0.25rem;" aria-label="Language" title="Language / Wika">
-                <option value="en">EN</option>
-                <option value="tl">TL (Tagalog)</option>
-            </select>
             <!-- Light / Dark mode toggle -->
             <button class="header-icon-btn theme-toggle-btn" type="button" id="themeToggleBtn" aria-label="Switch to light mode" title="Switch to light mode">
                 <i class="fas fa-sun" id="themeToggleIcon"></i>

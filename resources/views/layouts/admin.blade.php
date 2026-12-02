@@ -12,7 +12,7 @@
     <title>@yield('title', 'Admin Panel') — {{ $branding['brand_name'] }}</title>
     <link href="{{ $base }}/vendor/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ $base }}/vendor/fontawesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ $base }}/css/dashboard.css?v=44">
+    <link rel="stylesheet" href="{{ $base }}/css/dashboard.css?v=49">
     <style>
         :root, html[data-theme="light"], html[data-theme="dark"] {
             --color-primary: {{ $branding['primary_hex'] }};
@@ -50,6 +50,10 @@
             <span class="header-brand-name">{{ $branding['brand_name'] }} <span class="badge bg-success ms-1" style="font-size: 0.68rem;">Admin</span></span>
         </div>
         <div class="header-actions">
+            <span class="d-none d-md-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill border border-success border-opacity-25 bg-success bg-opacity-10 small fw-semibold">
+                <i class="fas fa-user-shield text-success"></i>
+                <span>Welcome, {{ $activeAdmin?->name ?? 'Admin' }}</span>
+            </span>
             <button class="header-icon-btn theme-toggle-btn" type="button" id="adminThemeToggleBtn" title="Toggle Light / Dark Mode">
                 <i class="fas fa-sun" id="adminThemeIcon"></i>
             </button>
@@ -105,7 +109,7 @@
                 <li>
                     <a href="{{ route('admin.index') }}#admin-branding" class="sidebar-link" data-admin-nav="#admin-branding">
                         <span class="sidebar-icon"><i class="fas fa-palette"></i></span>
-                        <span class="sidebar-label">Theme, Logo &amp; Ranges</span>
+                        <span class="sidebar-label">Theme &amp; Logo</span>
                     </a>
                 </li>
                 <li>

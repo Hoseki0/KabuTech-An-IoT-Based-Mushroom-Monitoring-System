@@ -3502,8 +3502,9 @@ html[data-theme="light"] code {
     border-radius: 4px;
 }
 
-/* ── View Harvest Modal Readability (Dark & Light Mode) ── */
-#viewHarvestModal .modal-content {
+/* ── View Harvest Modal Readability (Dark & Light Mode — User & Admin) ── */
+#viewHarvestModal .modal-content,
+#adminViewHarvestModal .modal-content {
     background: var(--color-surface-solid) !important;
     color: var(--color-text) !important;
 }
@@ -3511,28 +3512,38 @@ html[data-theme="light"] code {
 #viewHarvestModal .modal-title,
 #viewHarvestModal .list-group-item,
 #viewHarvestModal .list-group-item strong,
-#viewHarvestModal #vh-notes {
+#viewHarvestModal #vh-notes,
+#adminViewHarvestModal .modal-title,
+#adminViewHarvestModal .list-group-item,
+#adminViewHarvestModal .list-group-item strong,
+#adminViewHarvestModal #avh-notes {
     color: var(--color-text);
 }
 
-#viewHarvestModal .list-group-item {
+#viewHarvestModal .list-group-item,
+#adminViewHarvestModal .list-group-item {
     border-color: var(--color-border) !important;
 }
 
-html:not([data-theme="light"]) #viewHarvestModal .list-group-item .text-muted {
+html:not([data-theme="light"]) #viewHarvestModal .list-group-item .text-muted,
+html:not([data-theme="light"]) #adminViewHarvestModal .list-group-item .text-muted {
     color: #cbd5e1 !important;
 }
 
 html:not([data-theme="light"]) #viewHarvestModal .list-group-item strong:not([class*="text-"]),
-html:not([data-theme="light"]) #viewHarvestModal #vh-notes {
+html:not([data-theme="light"]) #viewHarvestModal #vh-notes,
+html:not([data-theme="light"]) #adminViewHarvestModal .list-group-item strong:not([class*="text-"]),
+html:not([data-theme="light"]) #adminViewHarvestModal #avh-notes {
     color: #f8fafc !important;
 }
 
-html[data-theme="light"] #viewHarvestModal .list-group-item .text-muted {
+html[data-theme="light"] #viewHarvestModal .list-group-item .text-muted,
+html[data-theme="light"] #adminViewHarvestModal .list-group-item .text-muted {
     color: #475569 !important;
 }
 
-html[data-theme="light"] #viewHarvestModal .btn-close {
+html[data-theme="light"] #viewHarvestModal .btn-close,
+html[data-theme="light"] #adminViewHarvestModal .btn-close {
     filter: none !important;
 }
 

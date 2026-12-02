@@ -3,6 +3,31 @@
 @section('title', 'Admin Panel')
 
 @section('content')
+    @php
+        $currentAdminUser = auth('admin')->user() ?? auth('web')->user();
+        $adminDisplayName = $currentAdminUser?->name ?? 'Administrator';
+    @endphp
+
+    {{-- ── ADMIN PANEL WELCOME HEADER ── --}}
+    <div class="card glass-card mb-4 border-success border-opacity-25" id="admin-welcome-header">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 px-4">
+            <div class="d-flex align-items-center gap-3">
+                <div class="rounded-circle d-flex align-items-center justify-content-center bg-success bg-opacity-15 border border-success border-opacity-25" style="width:48px;height:48px;flex-shrink:0;">
+                    <i class="fas fa-user-shield text-success fs-5"></i>
+                </div>
+                <div>
+                    <h4 class="mb-0 fw-bold">Welcome, {{ $adminDisplayName }}!</h4>
+                    <p class="small text-muted mb-0">KabuTech Admin Panel &mdash; Manage accounts, mushroom varieties, harvested inventory, and system branding.</p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-3 py-2">
+                    <i class="fas fa-shield-halved me-1"></i>Admin Access
+                </span>
+            </div>
+        </div>
+    </div>
+
     {{-- ── 1. ADMIN & ACCOUNT MANAGEMENT ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-accounts">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -246,9 +271,6 @@
                 <span class="fw-semibold"><i class="fas fa-basket-shopping me-2 text-success"></i>Harvested Mushroom Inventory</span>
                 <small class="text-muted ms-2">({{ $inventorySummary['count'] ?? 0 }} records — {{ $inventorySummary['total_kg'] ?? 0 }} kg total)</small>
             </div>
-            <button class="btn btn-sm btn-success" type="button" data-bs-toggle="collapse" data-bs-target="#addAdminInventoryCollapse" aria-expanded="false">
-                <i class="fas fa-plus me-1"></i>Add Harvest Record
-            </button>
         </div>
 
         <div class="card-body border-bottom border-secondary py-2">
@@ -271,56 +293,6 @@
                         <div class="fw-bold">{{ $inventorySummary['total_kg'] ?? 0 }} kg <small class="text-muted">({{ $inventorySummary['total_grams'] ?? 0 }} g)</small></div>
                     </div>
                 </div>
-            </div>
-        </div>
-
-        <div class="collapse border-bottom border-secondary" id="addAdminInventoryCollapse">
-            <div class="card-body">
-                <form method="post" action="{{ route('admin.inventory.store') }}" class="row g-2 align-items-end">
-                    @csrf
-                    <div class="col-md-2 col-sm-6">
-                        <label class="form-label small mb-1">Mushroom Variety</label>
-                        <select name="mushroom_type" class="form-select form-select-sm" required>
-                            @foreach ($speciesCatalog as $sKey => $sp)
-                                <option value="{{ $sKey }}">{{ $sp['label'] }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div class="col-md-2 col-sm-6">
-                        <label class="form-label small mb-1">Fruiting Bag Group</label>
-                        <input type="text" name="batch_name" class="form-control form-control-sm" placeholder="e.g. Batch A1" required>
-                    </div>
-                    <div class="col-md-2 col-sm-6">
-                        <label class="form-label small mb-1">Greenhouse</label>
-                        <select name="incubator" class="form-select form-select-sm">
-                            <option value="box_a">Greenhouse A</option>
-                            <option value="box_b">Greenhouse B</option>
-                            <option value="box_c">Greenhouse C</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2 col-sm-6">
-                        <label class="form-label small mb-1">Farmer Name</label>
-                        <input type="text" name="farmer_name" class="form-control form-control-sm" value="{{ (auth('admin')->user() ?? auth('web')->user())?->name }}" placeholder="Farmer name" required>
-                    </div>
-                    <div class="col-md-1 col-4">
-                        <label class="form-label small mb-1">Pitas #</label>
-                        <input type="number" name="flush_number" min="1" max="10" value="1" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-1 col-4">
-                        <label class="form-label small mb-1">Weight</label>
-                        <input type="number" name="qty" step="0.1" min="0.1" placeholder="1850" class="form-control form-control-sm" required>
-                    </div>
-                    <div class="col-md-1 col-4">
-                        <label class="form-label small mb-1">Unit</label>
-                        <select name="unit" class="form-select form-select-sm" required>
-                            <option value="g">g</option>
-                            <option value="kg">kg</option>
-                        </select>
-                    </div>
-                    <div class="col-md-1 col-12">
-                        <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check"></i></button>
-                    </div>
-                </form>
             </div>
         </div>
 
@@ -357,20 +329,21 @@
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
                                         <button type="button" class="btn btn-sm btn-outline-info"
-                                                onclick="openAdminHarvestView(@js([
+                                                data-harvest="{{ json_encode([
                                                     'batch_name' => $item->batch_name,
-                                                    'batch_id' => $item->batch_id ?? '—',
-                                                    'species' => $spLabel,
+                                                    'batch_id'   => $item->batch_id ?? '—',
+                                                    'species'    => $spLabel,
                                                     'greenhouse' => 'Greenhouse ' . $ghCode,
-                                                    'farmer' => $farmerDisplay,
-                                                    'flush' => 'Pitas #' . $item->flush_number . ' (Flush ' . $item->flush_number . ')',
-                                                    'weight' => number_format((float) $item->weight_grams, 1) . ' g (' . number_format((float) $item->weight_grams / 1000, 2) . ' kg)',
-                                                    'be' => $item->biological_efficiency ? $item->biological_efficiency . '%' : 'N/A',
-                                                    'climate' => ($item->temperature !== null ? $item->temperature . ' °C' : '--') . ' / ' . ($item->humidity !== null ? $item->humidity . '% RH' : '--'),
-                                                    'quality' => $item->quality ?? 'Klase A (Grade A)',
-                                                    'date' => $item->harvested_at ? $item->harvested_at->format('M d, Y g:i A') : '—',
-                                                    'notes' => $item->notes ?: 'No additional notes.',
-                                                ]))">
+                                                    'farmer'     => $farmerDisplay,
+                                                    'flush'      => 'Flush #' . $item->flush_number,
+                                                    'weight'     => number_format((float) $item->weight_grams, 1) . ' g (' . number_format((float) $item->weight_grams / 1000, 2) . ' kg)',
+                                                    'be'         => $item->biological_efficiency ? $item->biological_efficiency . '%' : 'N/A',
+                                                    'climate'    => ($item->temperature !== null ? $item->temperature . ' °C' : '--') . ' / ' . ($item->humidity !== null ? $item->humidity . '% RH' : '--'),
+                                                    'quality'    => $item->quality ?? 'Grade A',
+                                                    'date'       => $item->harvested_at ? $item->harvested_at->format('M d, Y g:i A') : '—',
+                                                    'notes'      => $item->notes ?: 'No additional notes.',
+                                                ]) }}"
+                                                onclick="openAdminHarvestView(this)">
                                             <i class="fas fa-eye me-1"></i>View
                                         </button>
                                         <form method="post" action="{{ route('admin.inventory.destroy', $item->id) }}" class="d-inline">
@@ -681,18 +654,18 @@
     {{-- View Harvest Details Modal (Admin) --}}
     <div class="modal fade" id="adminViewHarvestModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content glass-card">
+            <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
                 <div class="modal-header border-bottom border-secondary">
                     <h5 class="modal-title fw-bold"><i class="fas fa-seedling me-2 text-success"></i>Harvest Record Details</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
                     <div class="list-group list-group-flush small">
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fruiting Bag Group (Batch):</span><strong id="avh-batch">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Mushroom Variety:</span><strong id="avh-species">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Greenhouse:</span><strong id="avh-greenhouse">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Greenhouse:</span><strong class="text-success" id="avh-greenhouse">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvested By (Farmer):</span><strong class="text-info" id="avh-farmer">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Pitas / Flush:</span><strong id="avh-flush">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush #:</span><strong id="avh-flush">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fresh Harvest Weight:</span><strong class="text-success" id="avh-weight">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Yield Efficiency (BE%):</span><strong id="avh-be">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Recorded Climate:</span><strong id="avh-climate">—</strong></div>
@@ -727,18 +700,29 @@ function openResetPasswordModal(id, name) {
     new bootstrap.Modal(document.getElementById('resetPasswordModal')).show();
 }
 
-function openAdminHarvestView(item) {
-    document.getElementById('avh-batch').textContent = item.batch_name + ' (' + item.batch_id + ')';
-    document.getElementById('avh-species').textContent = item.species;
-    document.getElementById('avh-greenhouse').textContent = item.greenhouse;
-    document.getElementById('avh-farmer').textContent = item.farmer;
-    document.getElementById('avh-flush').textContent = item.flush;
-    document.getElementById('avh-weight').textContent = item.weight;
-    document.getElementById('avh-be').textContent = item.be;
-    document.getElementById('avh-climate').textContent = item.climate;
-    document.getElementById('avh-quality').textContent = item.quality;
-    document.getElementById('avh-date').textContent = item.date;
-    document.getElementById('avh-notes').textContent = item.notes;
+function openAdminHarvestView(trigger) {
+    let item = trigger;
+    if (trigger && typeof trigger.getAttribute === 'function') {
+        try {
+            item = JSON.parse(trigger.getAttribute('data-harvest') || '{}');
+        } catch (e) {
+            item = {};
+        }
+    }
+    const batchText = item.batch_id && item.batch_id !== '—'
+        ? `${item.batch_name || '—'} (${item.batch_id})`
+        : (item.batch_name || '—');
+    document.getElementById('avh-batch').textContent = batchText;
+    document.getElementById('avh-species').textContent = item.species || '—';
+    document.getElementById('avh-greenhouse').textContent = item.greenhouse || '—';
+    document.getElementById('avh-farmer').textContent = item.farmer || 'Farm Grower';
+    document.getElementById('avh-flush').textContent = item.flush || '—';
+    document.getElementById('avh-weight').textContent = item.weight || '—';
+    document.getElementById('avh-be').textContent = item.be || 'N/A';
+    document.getElementById('avh-climate').textContent = item.climate || '—';
+    document.getElementById('avh-quality').textContent = item.quality || 'Grade A';
+    document.getElementById('avh-date').textContent = item.date || '—';
+    document.getElementById('avh-notes').textContent = item.notes || 'No additional notes.';
     new bootstrap.Modal(document.getElementById('adminViewHarvestModal')).show();
 }
 </script>
