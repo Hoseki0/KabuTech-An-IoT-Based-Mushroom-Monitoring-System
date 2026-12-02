@@ -319,6 +319,8 @@ static bool parseHttpOrigin(String &host, uint16_t &port, bool &https) {
 static void apiHttpBegin(HTTPClient &http, const char *uriPath) {
   http.end();
   http.setReuse(false);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setUserAgent("ESP32-KabuTech/2.0");
   String host;
   uint16_t port = 80;
   bool tls = false;

@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=47">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=50">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -2295,250 +2295,19 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=47"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=50"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v47) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v50) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v47') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v50') {
                     caches.delete(name);
                 }
             });
         });
     }
-
-    // Inline 0ms Instant Optimistic UI controller for Cooling System
-    var inlineCoolerMode = 'auto';
-    var inlineCoolerStatus = false;
-    var inlineCoolerAbort = null;
-    var LOCK_MS = 5000;
-
-    function getApiBase() {
-        var b = (typeof window.KABUTECH_BASE_URL === 'string') ? window.KABUTECH_BASE_URL.replace(/\/$/, '') : '';
-        return b + '/api';
-    }
-
-    function getCsrf() {
-        var m = document.querySelector('meta[name="csrf-token"]');
-        return m ? m.content : '';
-    }
-
-    function notify(msg, type) {
-        if (typeof window.showNotification === 'function') {
-            window.showNotification(msg, type);
-        }
-    }
-
-    function syncCoolerModeButtons() {
-        var autoBtn = document.getElementById('cooler-mode-auto-btn');
-        var manualBtn = document.getElementById('cooler-mode-manual-btn');
-        if (!autoBtn || !manualBtn) return;
-        if (inlineCoolerMode === 'auto') {
-            autoBtn.classList.add('active');
-            manualBtn.classList.remove('active');
-            autoBtn.setAttribute('aria-pressed', 'true');
-            manualBtn.setAttribute('aria-pressed', 'false');
-        } else {
-            manualBtn.classList.add('active');
-            autoBtn.classList.remove('active');
-            manualBtn.setAttribute('aria-pressed', 'true');
-            autoBtn.setAttribute('aria-pressed', 'false');
-        }
-    }
-
-    function syncCoolerModeText() {
-        var el = document.getElementById('cooler-auto-status');
-        if (!el) return;
-        el.textContent = (inlineCoolerMode === 'manual')
-            ? 'Manual control — use Turn ON / OFF above'
-            : 'Automatic — cools chamber when warm';
-    }
-
-    function syncCoolerDisplay(status) {
-        inlineCoolerStatus = Boolean(status);
-        var statusElement = document.getElementById('cooler-status');
-        var badgeElement = document.getElementById('cooler-badge');
-        var buttonElement = document.getElementById('cooler-btn');
-
-        if (inlineCoolerMode === 'auto') {
-            if (inlineCoolerStatus) {
-                if (statusElement) statusElement.textContent = 'ON';
-                if (badgeElement) {
-                    badgeElement.textContent = 'Auto Cooling';
-                    badgeElement.className = 'status-badge status-on pulse';
-                }
-                if (buttonElement) {
-                    buttonElement.innerHTML = '<i class="fas fa-snowflake fa-spin me-2"></i>Auto Cooling';
-                    buttonElement.className = 'control-btn auto-spraying pulse';
-                    buttonElement.title = 'Cooling System is running automatically';
-                }
-            } else {
-                if (statusElement) statusElement.textContent = 'AUTO';
-                if (badgeElement) {
-                    badgeElement.textContent = 'Auto Ready';
-                    badgeElement.className = 'status-badge status-auto';
-                }
-                if (buttonElement) {
-                    buttonElement.innerHTML = '<i class="fas fa-robot me-2"></i>Auto Regulating';
-                    buttonElement.className = 'control-btn auto-standby';
-                    buttonElement.title = 'Cools the chamber automatically when warm. Switch to Manual to turn ON or OFF.';
-                }
-            }
-        } else {
-            if (inlineCoolerStatus) {
-                if (statusElement) statusElement.textContent = 'ON';
-                if (badgeElement) {
-                    badgeElement.textContent = 'Manual Active';
-                    badgeElement.className = 'status-badge status-on';
-                }
-                if (buttonElement) {
-                    buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn OFF';
-                    buttonElement.className = 'control-btn off';
-                    buttonElement.title = 'Click to turn Cooling System OFF';
-                }
-            } else {
-                if (statusElement) statusElement.textContent = 'OFF';
-                if (badgeElement) {
-                    badgeElement.textContent = 'Manual Inactive';
-                    badgeElement.className = 'status-badge status-off';
-                }
-                if (buttonElement) {
-                    buttonElement.innerHTML = '<i class="fas fa-power-off me-2"></i>Turn ON';
-                    buttonElement.className = 'control-btn';
-                    buttonElement.title = 'Click to turn Cooling System ON';
-                }
-            }
-        }
-
-        syncCoolerModeButtons();
-        syncCoolerModeText();
-    }
-
-    window.updateCoolerDisplay = syncCoolerDisplay;
-    window.updateCoolerModeButtons = syncCoolerModeButtons;
-    window.updateCoolerModeText = syncCoolerModeText;
-
-    window.setCoolerMode = async function(mode) {
-        if (mode !== 'auto' && mode !== 'manual') return;
-        if (mode === inlineCoolerMode) return;
-        var prevMode = inlineCoolerMode;
-        var prevStatus = inlineCoolerStatus;
-
-        window._lastCoolerClickAt = Date.now();
-        inlineCoolerMode = mode;
-        inlineCoolerStatus = (mode === 'manual') ? true : false;
-        if (typeof coolerMode !== 'undefined') coolerMode = mode;
-        if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = inlineCoolerStatus;
-        syncCoolerDisplay(inlineCoolerStatus);
-
-        if (inlineCoolerAbort) inlineCoolerAbort.abort();
-        inlineCoolerAbort = new AbortController();
-
-        try {
-            var res = await fetch(getApiBase() + '/cooler/control', {
-                method: 'POST',
-                signal: inlineCoolerAbort.signal,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': getCsrf(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({
-                    mode: mode,
-                    status: inlineCoolerStatus
-                })
-            });
-            var result = await res.json();
-            if (res.ok && result.success) {
-                notify(result.message || ('Cooling System switched to ' + mode.toUpperCase() + ' mode'), 'success');
-            } else {
-                throw new Error(result.message || 'Failed to switch cooler mode');
-            }
-        } catch (err) {
-            if (err && err.name === 'AbortError') return;
-            console.error('Error changing cooler mode:', err);
-            inlineCoolerMode = prevMode;
-            inlineCoolerStatus = prevStatus;
-            if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
-            if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
-            syncCoolerDisplay(prevStatus);
-            notify('Failed to change Cooling System mode. Please try again.', 'error');
-        }
-    };
-
-    window.toggleCooler = async function() {
-        var prevMode = inlineCoolerMode;
-        var prevStatus = inlineCoolerStatus;
-        var targetMode = 'manual';
-        var newStatus = (inlineCoolerMode === 'auto') ? true : !inlineCoolerStatus;
-
-        window._lastCoolerClickAt = Date.now();
-        inlineCoolerMode = targetMode;
-        inlineCoolerStatus = newStatus;
-        if (typeof coolerMode !== 'undefined') coolerMode = targetMode;
-        if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = newStatus;
-        syncCoolerDisplay(newStatus);
-
-        if (inlineCoolerAbort) inlineCoolerAbort.abort();
-        inlineCoolerAbort = new AbortController();
-
-        try {
-            var res = await fetch(getApiBase() + '/cooler/control', {
-                method: 'POST',
-                signal: inlineCoolerAbort.signal,
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': getCsrf(),
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: JSON.stringify({ status: newStatus, mode: targetMode })
-            });
-            var result = await res.json();
-            if (res.ok && result.success) {
-                notify(newStatus ? 'Cooling System turned ON' : 'Cooling System turned OFF', 'success');
-            } else {
-                throw new Error(result.message || 'Failed to control Cooling System');
-            }
-        } catch (err) {
-            if (err && err.name === 'AbortError') return;
-            console.error('Error toggling cooler:', err);
-            inlineCoolerMode = prevMode;
-            inlineCoolerStatus = prevStatus;
-            if (typeof coolerMode !== 'undefined') coolerMode = prevMode;
-            if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = prevStatus;
-            syncCoolerDisplay(prevStatus);
-            notify('Failed to control Cooling System. Please try again.', 'error');
-        }
-    };
-
-    // Initial & periodic sync for Peltier Cooler card (respecting 5s click lock)
-    async function pollCoolerState() {
-        var reqStartedAt = Date.now();
-        if (reqStartedAt <= (window._lastCoolerClickAt || 0) + LOCK_MS) return;
-        try {
-            var res = await fetch(getApiBase() + '/cooler/status');
-            if (!res.ok) return;
-            var data = await res.json();
-            if (Date.now() <= (window._lastCoolerClickAt || 0) + LOCK_MS) return;
-            if (data.desired_mode) {
-                inlineCoolerMode = data.desired_mode;
-                if (typeof coolerMode !== 'undefined') coolerMode = data.desired_mode;
-            }
-            if (inlineCoolerMode === 'manual' && data.desired_on !== undefined) {
-                inlineCoolerStatus = Boolean(data.desired_on);
-                if (typeof coolerSystemStatus !== 'undefined') coolerSystemStatus = inlineCoolerStatus;
-            }
-            syncCoolerDisplay(inlineCoolerStatus);
-        } catch (e) {}
-    }
-
-    document.addEventListener('DOMContentLoaded', function() {
-        syncCoolerDisplay(false);
-        pollCoolerState();
-        setInterval(pollCoolerState, 5000);
-    });
 })();
 </script>
 </body>
