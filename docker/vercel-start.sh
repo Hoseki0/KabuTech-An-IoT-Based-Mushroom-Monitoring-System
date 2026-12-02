@@ -22,8 +22,7 @@ php artisan package:discover --ansi >/dev/null 2>&1 || true
 if [ -n "${DATABASE_URL:-}" ] || [ -n "${POSTGRES_URL:-}" ] || [ -n "${PGHOST:-}" ] || [ -n "${DB_HOST:-}" ]; then
     export SESSION_DRIVER="${SESSION_DRIVER:-database}"
     export CACHE_STORE="${CACHE_STORE:-database}"
-    php artisan migrate --force >/dev/null 2>&1 || true
-    php artisan db:seed --force >/dev/null 2>&1 || true
+    (php artisan migrate --force && php artisan db:seed --force) >/dev/null 2>&1 &
 else
     touch /tmp/kabutech.sqlite
     chmod 666 /tmp/kabutech.sqlite

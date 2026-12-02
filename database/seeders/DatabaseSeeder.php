@@ -38,5 +38,9 @@ class DatabaseSeeder extends Seeder
                 'updated_at'           => now(),
             ]);
         }
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('harvest_logs') && !\App\Models\HarvestLog::withTrashed()->exists()) {
+            $this->call(ThesisRealisticHarvestSeeder::class);
+        }
     }
 }

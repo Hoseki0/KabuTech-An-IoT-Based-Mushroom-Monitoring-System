@@ -16,8 +16,8 @@ class ThesisRealisticHarvestSeeder extends Seeder
      */
     public function run(): void
     {
-        // Clear previous logs to avoid duplicates
-        HarvestLog::truncate();
+        // Clear previous logs to avoid duplicates (PostgreSQL-safe)
+        HarvestLog::withTrashed()->forceDelete();
         PredictiveAnalysisService::clearCache();
 
         $batches = [
