@@ -3911,7 +3911,7 @@ function openViewHarvestModal(id) {
     setTxt('vh-substrate', subStr);
     setTxt('vh-be', item.biological_efficiency != null ? `${item.biological_efficiency}%` : 'N/A');
     setTxt('vh-climate', climateStr);
-    setTxt('vh-quality', item.quality || 'Klase A (Grade A)');
+    setTxt('vh-quality', item.quality || 'Pending Grading');
     setTxt('vh-date', item.harvested_date_formatted || item.harvested_at || '—');
     setTxt('vh-notes', item.notes || 'Walang karagdagang tala (No additional notes).');
 
@@ -4066,7 +4066,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 mushroom_type: document.getElementById('harvest-mushroom-type').value,
                 incubator: document.getElementById('harvest-incubator')?.value || 'box_a',
                 farmer_name: document.getElementById('harvest-farmer-name')?.value || '',
-                quality: document.getElementById('harvest-quality')?.value || 'Klase A (Grade A)',
                 flush_number: parseInt(document.getElementById('harvest-flush-number').value, 10) || 1,
                 weight_grams: parseFloat(document.getElementById('harvest-weight-grams').value) || 0,
                 substrate_weight_grams: parseFloat(document.getElementById('harvest-substrate-weight').value) || null,

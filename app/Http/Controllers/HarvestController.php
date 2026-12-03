@@ -97,7 +97,7 @@ class HarvestController extends Controller
                     'best_hum_label'           => "{$humMin}–{$humMax} %",
                     'climate_status'           => $climateStatus,
                     'climate_note'             => $climateNote,
-                    'quality'                  => $log->quality ?? 'Klase A (Grade A)',
+                    'quality'                  => $log->quality ?: 'Pending Grading',
                     'notes'                    => $log->notes,
                     'harvested_at'             => $log->harvested_at ? $log->harvested_at->toIso8601String() : null,
                     'harvested_date_formatted' => $log->harvested_at ? $log->harvested_at->format('M d, Y') : null,
@@ -174,7 +174,7 @@ class HarvestController extends Controller
             'biological_efficiency'  => $bePercentage,
             'temperature'            => $temp,
             'humidity'               => $hum,
-            'quality'                => $validated['quality'] ?? 'Klase A (Grade A)',
+            'quality'                => 'Pending Grading',
             'notes'                  => $validated['notes'] ?? null,
             'harvested_at'           => isset($validated['harvested_at']) ? $validated['harvested_at'] : now(),
         ]);

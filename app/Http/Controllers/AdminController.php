@@ -519,4 +519,24 @@ class AdminController extends Controller
 
         return back()->with('status', "{$restoredLabel} restored from Archive.");
     }
+
+    /** Admin-only: assign or update mushroom quality grade on a harvest inventory record */
+    public function gradeInventory(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'quality' => 'required|string|in:Pending Grading,Grade A,Grade B,Grade C,Rejected',
+        ]);
+
+        $log = HarvestLog::find($id);
+        if (! $log) {
+            return back()->withErrors(['inventory' => 'Harvest record not found.']);
+        }
+
+        $log->quality = $validated['quality'];
+        $log->save();
+
+        PredictiveAnalysisService::clearCache();
+
+        return back()->with('status', "Updated quality grade for \"{$log->batch_name}\" to {$log->quality}.");
+    }
 }

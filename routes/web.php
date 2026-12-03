@@ -125,6 +125,7 @@ Route::middleware('auth.any')->group(function () {
 
         // Farm & Harvested Mushroom Inventory (Admin Panel)
         Route::post('/admin/inventory',        [AdminController::class, 'storeInventory'])->name('admin.inventory.store');
+        Route::patch('/admin/inventory/{id}/grade', [AdminController::class, 'gradeInventory'])->name('admin.inventory.grade');
         Route::delete('/admin/inventory/{id}', [AdminController::class, 'destroyInventory'])->name('admin.inventory.destroy');
     });
 

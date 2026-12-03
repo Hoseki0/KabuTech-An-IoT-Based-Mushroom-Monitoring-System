@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=50">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=51">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -1910,15 +1910,12 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             </div>
 
             <div class="col-md-6">
-              <label for="harvest-date" class="form-label small">Petsa ng Ani (Harvest Date)</label>
+              <label for="harvest-date" class="form-label small">Harvest Date</label>
               <input type="date" id="harvest-date" class="form-control form-control-sm">
             </div>
             <div class="col-md-6">
-              <label for="harvest-quality" class="form-label small">Kalidad (Quality Grade)</label>
-              <select id="harvest-quality" class="form-select form-select-sm">
-                <option value="Klase A (Grade A)">Klase A (Grade A — Buo at Sariwa)</option>
-                <option value="Klase B (Grade B)">Klase B (Grade B — Katamtaman)</option>
-              </select>
+              <label class="form-label small">Quality Grade</label>
+              <input type="text" class="form-control form-control-sm" value="Pending Admin Grading" readonly disabled title="Only the Admin can assign the mushroom quality grade in the Admin Panel">
             </div>
             <div class="col-12">
               <label for="harvest-notes" class="form-label small">Tala sa Ani (Grower Notes)</label>
@@ -2295,14 +2292,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=50"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=51"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v50) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v51) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v50') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v51') {
                     caches.delete(name);
                 }
             });

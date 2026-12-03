@@ -305,8 +305,9 @@
                             <th>Batch / Fruiting Bags</th>
                             <th>Greenhouse</th>
                             <th>Harvested By (Farmer)</th>
-                            <th>Pitas / Flush</th>
+                            <th>Flush</th>
                             <th>Fresh Weight</th>
+                            <th>Quality Grade</th>
                             <th>Harvest Date</th>
                             <th class="text-end">Action</th>
                         </tr>
@@ -317,14 +318,33 @@
                                 $spLabel = $speciesCatalog[$item->mushroom_type]['label'] ?? $item->mushroom_type;
                                 $ghCode = \App\Services\MushroomSpeciesCatalog::greenhouseCode($item->incubator);
                                 $farmerDisplay = $item->farmer_name ?: 'Farm Grower';
+                                $rawQuality = $item->quality ?: 'Pending Grading';
+                                $normQuality = match (true) {
+                                    str_contains($rawQuality, 'Grade A') => 'Grade A',
+                                    str_contains($rawQuality, 'Grade B') => 'Grade B',
+                                    str_contains($rawQuality, 'Grade C') => 'Grade C',
+                                    str_contains($rawQuality, 'Rejected') => 'Rejected',
+                                    default => 'Pending Grading',
+                                };
                             @endphp
                             <tr>
                                 <td class="fw-semibold">{{ $spLabel }}</td>
                                 <td>{{ $item->batch_name }}</td>
                                 <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">{{ $ghCode }}</span></td>
                                 <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">{{ $farmerDisplay }}</span></td>
-                                <td>Pitas #{{ $item->flush_number }}</td>
+                                <td>Flush #{{ $item->flush_number }}</td>
                                 <td class="fw-semibold">{{ number_format((float) $item->weight_grams, 1) }} g <small class="text-muted">({{ number_format((float) $item->weight_grams / 1000, 2) }} kg)</small></td>
+                                <td>
+                                    <form method="post" action="{{ route('admin.inventory.grade', $item->id) }}" class="d-inline-flex align-items-center gap-1">
+                                        @csrf
+                                        @method('PATCH')
+                                        <select name="quality" class="form-select form-select-sm" style="min-width:138px;" onchange="this.form.submit()" aria-label="Grade mushroom quality">
+                                            @foreach (['Pending Grading', 'Grade A', 'Grade B', 'Grade C', 'Rejected'] as $gradeOpt)
+                                                <option value="{{ $gradeOpt }}" {{ $normQuality === $gradeOpt ? 'selected' : '' }}>{{ $gradeOpt }}</option>
+                                            @endforeach
+                                        </select>
+                                    </form>
+                                </td>
                                 <td class="small text-muted">{{ $item->harvested_at ? $item->harvested_at->format('M d, Y') : '' }}</td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
@@ -339,7 +359,7 @@
                                                     'weight'     => number_format((float) $item->weight_grams, 1) . ' g (' . number_format((float) $item->weight_grams / 1000, 2) . ' kg)',
                                                     'be'         => $item->biological_efficiency ? $item->biological_efficiency . '%' : 'N/A',
                                                     'climate'    => ($item->temperature !== null ? $item->temperature . ' °C' : '--') . ' / ' . ($item->humidity !== null ? $item->humidity . '% RH' : '--'),
-                                                    'quality'    => $item->quality ?? 'Grade A',
+                                                    'quality'    => $normQuality,
                                                     'date'       => $item->harvested_at ? $item->harvested_at->format('M d, Y g:i A') : '—',
                                                     'notes'      => $item->notes ?: 'No additional notes.',
                                                 ]) }}"
@@ -358,7 +378,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="8" class="text-center text-muted py-3">No harvested mushrooms logged yet.</td>
+                                <td colspan="9" class="text-center text-muted py-3">No harvested mushrooms logged yet.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -720,7 +740,7 @@ function openAdminHarvestView(trigger) {
     document.getElementById('avh-weight').textContent = item.weight || '—';
     document.getElementById('avh-be').textContent = item.be || 'N/A';
     document.getElementById('avh-climate').textContent = item.climate || '—';
-    document.getElementById('avh-quality').textContent = item.quality || 'Grade A';
+    document.getElementById('avh-quality').textContent = item.quality || 'Pending Grading';
     document.getElementById('avh-date').textContent = item.date || '—';
     document.getElementById('avh-notes').textContent = item.notes || 'No additional notes.';
     new bootstrap.Modal(document.getElementById('adminViewHarvestModal')).show();
