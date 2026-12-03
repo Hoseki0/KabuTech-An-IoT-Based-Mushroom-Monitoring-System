@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=51">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=52">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -187,7 +187,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <li>
                 <a href="#" class="sidebar-link" id="sidebar-incubator" onclick="showSection('incubator'); setSidebarActive(this); return false;">
                     <span class="sidebar-icon"><i class="fas fa-warehouse"></i></span>
-                    <span class="sidebar-label">Greenhouses (A, B, C)</span>
+                    <span class="sidebar-label">Greenhouses</span>
                 </a>
             </li>
             <li>
@@ -1176,11 +1176,11 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             </div>
         </div>
 
-        <!-- ── Localized Harvest & Yield Tracking Section (Ani at Timbang Log) ── -->
+        <!-- ── Harvest & Yield Tracking Section ── -->
         <div class="col-12 mb-4">
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="fw-semibold"><i class="fas fa-wheat-awn me-2 text-success"></i>Ani at Timbang Log (Harvest &amp; Yield Tracking)</span>
+                    <span class="fw-semibold"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest &amp; Yield Tracking Log</span>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="btn-group btn-group-sm" role="group" aria-label="Export Harvest Yield Log">
                             <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-danger" title="Export filtered harvest log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
@@ -1188,7 +1188,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                             <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-primary" title="Export filtered harvest log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
                         </div>
                         <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="modal" data-bs-target="#logHarvestModal">
-                            <i class="fas fa-plus me-1"></i> Itala ang Ani (Log Harvest)
+                            <i class="fas fa-plus me-1"></i> Log Harvest
                         </button>
                     </div>
                 </div>
@@ -1196,19 +1196,19 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     <div class="row g-3 text-center mb-3">
                         <div class="col-md-4">
                             <div class="p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid var(--color-border);">
-                                <div class="small text-muted mb-1"><i class="fas fa-scale-balanced me-1 text-success"></i>Kabuuang Ani (Total Harvest)</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-scale-balanced me-1 text-success"></i>Total Harvest</div>
                                 <div class="h4 mb-0 fw-bold text-success" id="harvest-summary-total-weight">0.00 kg</div>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid var(--color-border);">
-                                <div class="small text-muted mb-1"><i class="fas fa-rotate me-1 text-info"></i>Bilang ng Pitas (Harvest Waves)</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-rotate me-1 text-info"></i>Total Flushes</div>
                                 <div class="h4 mb-0 fw-bold text-info" id="harvest-summary-total-flushes">0</div>
                             </div>
                         </div>
                         <div class="col-md-4">
                             <div class="p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid var(--color-border);">
-                                <div class="small text-muted mb-1"><i class="fas fa-chart-line me-1 text-warning"></i>Ani kada Bag / Efficiency (BE %)</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-chart-line me-1 text-warning"></i>Yield Efficiency (BE %)</div>
                                 <div class="h4 mb-0 fw-bold text-warning" id="harvest-summary-avg-be">0.0%</div>
                             </div>
                         </div>
@@ -1217,45 +1217,45 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     <div class="p-2 filter-toolbar-box">
                         <div class="row g-2 align-items-end">
                             <div class="col-sm-6 col-md-2">
-                                <label for="harvest-filter-search" class="form-label small text-muted mb-1">Hanapin (Batch / Farmer)</label>
-                                <input type="text" id="harvest-filter-search" class="form-control form-control-sm" placeholder="Grupo o Magsasaka..." oninput="applyHarvestSortAndFilter()">
+                                <label for="harvest-filter-search" class="form-label small text-muted mb-1">Search (Batch / Farmer)</label>
+                                <input type="text" id="harvest-filter-search" class="form-control form-control-sm" placeholder="Batch or farmer..." oninput="applyHarvestSortAndFilter()">
                             </div>
                             <div class="col-6 col-md-2">
-                                <label for="harvest-filter-species" class="form-label small text-muted mb-1">Uri ng Kabute</label>
+                                <label for="harvest-filter-species" class="form-label small text-muted mb-1">Mushroom Variety</label>
                                 <select id="harvest-filter-species" class="form-select form-select-sm mushroom-dynamic-filter" onchange="applyHarvestSortAndFilter()">
-                                    <option value="all">Lahat ng Uri</option>
+                                    <option value="all">All Varieties</option>
                                     <?php foreach ($speciesCatalog as $sKey => $sp): ?>
                                         <option value="<?php echo e($sKey); ?>"><?php echo e($sp['label']); ?></option>
                                     <?php endforeach; ?>
                                 </select>
                             </div>
                             <div class="col-6 col-md-2">
-                                <label for="harvest-filter-flush" class="form-label small text-muted mb-1">Pitas / Flush #</label>
+                                <label for="harvest-filter-flush" class="form-label small text-muted mb-1">Flush #</label>
                                 <select id="harvest-filter-flush" class="form-select form-select-sm" onchange="applyHarvestSortAndFilter()">
-                                    <option value="all">Lahat ng Pitas</option>
-                                    <option value="1">Unang Pitas (#1)</option>
-                                    <option value="2">Ikalawang Pitas (#2)</option>
-                                    <option value="3+">Ika-3+ Pitas</option>
+                                    <option value="all">All Flushes</option>
+                                    <option value="1">1st Flush (#1)</option>
+                                    <option value="2">2nd Flush (#2)</option>
+                                    <option value="3+">3rd+ Flush</option>
                                 </select>
                             </div>
                             <div class="col-6 col-md-2">
-                                <label for="harvest-filter-start" class="form-label small text-muted mb-1">Mula Petsa</label>
+                                <label for="harvest-filter-start" class="form-label small text-muted mb-1">Start Date</label>
                                 <input type="date" id="harvest-filter-start" class="form-control form-control-sm" onchange="applyHarvestSortAndFilter()">
                             </div>
                             <div class="col-6 col-md-2">
-                                <label for="harvest-filter-end" class="form-label small text-muted mb-1">Hanggang Petsa</label>
+                                <label for="harvest-filter-end" class="form-label small text-muted mb-1">End Date</label>
                                 <input type="date" id="harvest-filter-end" class="form-control form-control-sm" onchange="applyHarvestSortAndFilter()">
                             </div>
                             <div class="col-12 col-md-2 d-flex gap-1">
                                 <select id="harvest-sort-select" class="form-select form-select-sm flex-grow-1" onchange="applyHarvestSortAndFilter()">
-                                    <option value="date_desc" selected>Pinakabago</option>
-                                    <option value="date_asc">Pinakaluma</option>
-                                    <option value="weight_desc">Timbang: Mataas</option>
-                                    <option value="weight_asc">Timbang: Mababa</option>
-                                    <option value="be_desc">BE%: Mataas</option>
-                                    <option value="be_asc">BE%: Mababa</option>
+                                    <option value="date_desc" selected>Newest First</option>
+                                    <option value="date_asc">Oldest First</option>
+                                    <option value="weight_desc">Weight: Highest</option>
+                                    <option value="weight_asc">Weight: Lowest</option>
+                                    <option value="be_desc">BE%: Highest</option>
+                                    <option value="be_asc">BE%: Lowest</option>
                                 </select>
-                                <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetHarvestFilters()" title="I-reset ang filter"><i class="fas fa-rotate-left"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetHarvestFilters()" title="Reset filters"><i class="fas fa-rotate-left"></i></button>
                             </div>
                         </div>
                     </div>
@@ -1265,15 +1265,15 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         <table class="table mb-0 align-middle">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('date')">Petsa ng Ani <i class="fas fa-sort ms-1 small text-muted"></i></th>
-                                    <th>Grupo ng Fruiting Bags</th>
-                                    <th>Uri ng Kabute</th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('date')">Harvest Date <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th>Fruiting Bag Batch</th>
+                                    <th>Mushroom Variety</th>
                                     <th>Greenhouse</th>
-                                    <th>Magsasaka (Farmer)</th>
-                                    <th>Pitas #</th>
-                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('weight')">Sariwang Timbang <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th>Farmer</th>
+                                    <th>Flush #</th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('weight')">Fresh Weight <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th style="cursor:pointer;" onclick="toggleHarvestSort('be')">BE % <i class="fas fa-sort ms-1 small text-muted"></i></th>
-                                    <th>Klima sa Greenhouse</th>
+                                    <th>Greenhouse Climate</th>
                                     <th class="text-end">Action</th>
                                 </tr>
                             </thead>
@@ -1346,8 +1346,8 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                         <div class="col-md-6">
                             <div class="p-3 border border-secondary rounded glass-card h-100">
-                                <h6 class="fw-bold mb-2"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest Yield Report (Ani Report)</h6>
-                                <p class="small text-muted mb-3">Filter by date range, Greenhouse (A, B, C), mushroom variety, farmer, or pitas #.</p>
+                                <h6 class="fw-bold mb-2"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest Yield Report</h6>
+                                <p class="small text-muted mb-3">Filter by date range, greenhouse, mushroom variety, farmer, or flush #.</p>
                                 <form id="exportHarvestLogsForm" method="GET" action="<?php echo e($base); ?>/api/export/harvest-logs" target="_blank">
                                     <div class="row g-2 mb-3">
                                         <div class="col-6">
@@ -1377,18 +1377,18 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                             </select>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small">Farmer (Magsasaka)</label>
+                                            <label class="form-label small">Farmer</label>
                                             <select name="farmer_name" id="report-filter-farmer" class="form-select form-select-sm" onchange="renderLiveReportPreview()">
                                                 <option value="all">All Farmers</option>
                                             </select>
                                         </div>
                                         <div class="col-6">
-                                            <label class="form-label small">Pitas / Flush #</label>
+                                            <label class="form-label small">Flush #</label>
                                             <select name="flush_number" id="rep-harv-flush" class="form-select form-select-sm" onchange="renderLiveReportPreview()">
                                                 <option value="all">All Flushes</option>
-                                                <option value="1">1st Pitas (#1)</option>
-                                                <option value="2">2nd Pitas (#2)</option>
-                                                <option value="3+">3rd+ Pitas (#3+)</option>
+                                                <option value="1">1st Flush (#1)</option>
+                                                <option value="2">2nd Flush (#2)</option>
+                                                <option value="3+">3rd+ Flush (#3+)</option>
                                             </select>
                                         </div>
                                         <div class="col-6 col-md-3">
@@ -1415,7 +1415,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="variety" checked onchange="renderLiveReportPreview()"> Variety</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="greenhouse" checked onchange="renderLiveReportPreview()"> Greenhouse</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="farmer" checked onchange="renderLiveReportPreview()"> Farmer</label>
-                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="pitas" checked onchange="renderLiveReportPreview()"> Pitas</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="pitas" checked onchange="renderLiveReportPreview()"> Flush</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="weight" checked onchange="renderLiveReportPreview()"> Weight (g)</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="be" checked onchange="renderLiveReportPreview()"> BE %</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="climate" checked onchange="renderLiveReportPreview()"> Climate</label>
@@ -1453,7 +1453,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                         <th>Variety</th>
                                         <th>Greenhouse</th>
                                         <th>Farmer</th>
-                                        <th>Pitas</th>
+                                        <th>Flush</th>
                                         <th>Weight (g)</th>
                                         <th>BE %</th>
                                         <th>Climate</th>
@@ -1822,13 +1822,13 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
 </div>
 </main>
 
-<!-- ── Log Harvest Modal (Localized Farming Terms + Farmer + Greenhouse A/B/C) ── -->
+<!-- ── Log Harvest Modal ── -->
 <div class="modal fade" id="logHarvestModal" tabindex="-1" aria-labelledby="logHarvestModalLabel" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
       <div class="modal-header border-bottom border-secondary">
         <h5 class="modal-title fw-bold" id="logHarvestModalLabel">
-          <i class="fas fa-basket-shopping me-2 text-success"></i>Itala ang Ani (Log Mushroom Harvest)
+          <i class="fas fa-basket-shopping me-2 text-success"></i>Log Mushroom Harvest
         </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
@@ -1836,7 +1836,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         <div class="modal-body">
           <div class="row g-3">
             <div class="col-md-6">
-              <label for="harvest-mushroom-type" class="form-label small">Uri ng Kabute (Mushroom Variety)</label>
+              <label for="harvest-mushroom-type" class="form-label small">Mushroom Variety</label>
               <select id="harvest-mushroom-type" class="form-select form-select-sm mushroom-dynamic-select" required onchange="updateHarvestModalBestClimate()">
                 <?php foreach ($speciesCatalog as $sKey => $sp): ?>
                   <option value="<?php echo e($sKey); ?>"><?php echo e($sp['label']); ?></option>
@@ -1844,7 +1844,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
               </select>
             </div>
             <div class="col-md-6">
-              <label for="harvest-batch-name" class="form-label small">Grupo ng Fruiting Bags (Batch)</label>
+              <label for="harvest-batch-name" class="form-label small">Fruiting Bag Group (Batch)</label>
               <input type="text" id="harvest-batch-name" class="form-control form-control-sm" placeholder="e.g. Fruiting Bags A1" required>
             </div>
             <div class="col-md-6">
@@ -1856,8 +1856,8 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
               </select>
             </div>
             <div class="col-md-6">
-              <label for="harvest-farmer-name" class="form-label small">Magsasaka (Harvested By)</label>
-              <input type="text" id="harvest-farmer-name" class="form-control form-control-sm" value="<?php echo e($currentUser ? $currentUser->name : 'Farm Grower'); ?>" placeholder="Pangalan ng magsasaka" required>
+              <label for="harvest-farmer-name" class="form-label small">Harvested By (Farmer)</label>
+              <input type="text" id="harvest-farmer-name" class="form-control form-control-sm" value="<?php echo e($currentUser ? $currentUser->name : 'Farm Grower'); ?>" placeholder="Farmer name" required>
             </div>
 
             <!-- Optimal Climate for Predictive Harvest Forecast Card -->
@@ -1865,7 +1865,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
               <div class="p-2 rounded mush-banner border border-secondary border-opacity-25" id="harvest-best-climate-card">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="small fw-semibold mush-text-cream">
-                    <i class="fas fa-bullseye text-warning me-1"></i> Tamang Klima sa Pagpapabunga (Optimal Climate)
+                    <i class="fas fa-bullseye text-warning me-1"></i> Optimal Fruiting Climate
                   </span>
                   <span class="badge mush-badge is-good" id="harvest-best-species-badge" style="font-size:0.7rem;">White Oyster Baseline</span>
                 </div>
@@ -1877,22 +1877,22 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             </div>
 
             <div class="col-md-4">
-              <label for="harvest-flush-number" class="form-label small">Pang-ilang Pitas (Flush #)</label>
+              <label for="harvest-flush-number" class="form-label small">Flush #</label>
               <input type="number" id="harvest-flush-number" class="form-control form-control-sm" min="1" max="10" value="1" required>
             </div>
             <div class="col-md-4">
-              <label for="harvest-weight-grams" class="form-label small">Sariwang Timbang (g)</label>
+              <label for="harvest-weight-grams" class="form-label small">Fresh Weight (g)</label>
               <input type="number" id="harvest-weight-grams" class="form-control form-control-sm" step="1" min="1" placeholder="e.g. 1850" required>
             </div>
             <div class="col-md-4">
-              <label for="harvest-substrate-weight" class="form-label small">Timbang ng Bag (g)</label>
+              <label for="harvest-substrate-weight" class="form-label small">Substrate Weight (g)</label>
               <input type="number" id="harvest-substrate-weight" class="form-control form-control-sm" step="1" min="0" placeholder="e.g. 4000 (4–5 bags)">
             </div>
 
             <!-- Observed Temperature & Humidity -->
             <div class="col-md-6">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label for="harvest-temperature" class="form-label small mb-0">Temperatura (°C)</label>
+                <label for="harvest-temperature" class="form-label small mb-0">Temperature (°C)</label>
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:0.7rem;" onclick="useCurrentTelemetryForHarvest('temperature')">
                   <i class="fas fa-wand-magic-sparkles me-1 text-warning"></i>Use Live
                 </button>
@@ -1901,7 +1901,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             </div>
             <div class="col-md-6">
               <div class="d-flex justify-content-between align-items-center mb-1">
-                <label for="harvest-humidity" class="form-label small mb-0">Halumigmig / Humidity (%)</label>
+                <label for="harvest-humidity" class="form-label small mb-0">Humidity (%)</label>
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size:0.7rem;" onclick="useCurrentTelemetryForHarvest('humidity')">
                   <i class="fas fa-wand-magic-sparkles me-1 text-info"></i>Use Live
                 </button>
@@ -1918,15 +1918,15 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
               <input type="text" class="form-control form-control-sm" value="Pending Admin Grading" readonly disabled title="Only the Admin can assign the mushroom quality grade in the Admin Panel">
             </div>
             <div class="col-12">
-              <label for="harvest-notes" class="form-label small">Tala sa Ani (Grower Notes)</label>
-              <textarea id="harvest-notes" class="form-control form-control-sm" rows="2" placeholder="Halimbawa: Makapal ang payong ng kabute, maganda ang tubo sa unang pitas"></textarea>
+              <label for="harvest-notes" class="form-label small">Grower Notes</label>
+              <textarea id="harvest-notes" class="form-control form-control-sm" rows="2" placeholder="e.g. Thick caps, healthy first flush growth"></textarea>
             </div>
           </div>
         </div>
         <div class="modal-footer border-top border-secondary">
           <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" id="harvest-submit-btn" class="btn btn-sm btn-success px-4">
-            <i class="fas fa-check me-1"></i> I-save ang Ani (Save Harvest)
+            <i class="fas fa-check me-1"></i> Save Harvest
           </button>
         </div>
       </form>
@@ -1940,28 +1940,28 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <div class="modal-content glass-card border border-secondary" style="background: var(--color-surface-solid); color: var(--color-text);">
       <div class="modal-header border-bottom border-secondary">
         <h5 class="modal-title fw-bold" id="viewHarvestModalLabel">
-          <i class="fas fa-eye me-2 text-info"></i>Detalye ng Ani (Harvested Mushroom Details)
+          <i class="fas fa-eye me-2 text-info"></i>Harvested Mushroom Details
         </h5>
         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
         <div class="list-group list-group-flush small">
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Grupo ng Fruiting Bags (Batch):</span><strong id="vh-batch">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Uri ng Kabute (Variety):</span><strong id="vh-species">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fruiting Bag Group (Batch):</span><strong id="vh-batch">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Mushroom Variety:</span><strong id="vh-species">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Greenhouse:</span><strong class="text-success" id="vh-greenhouse">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Magsasaka (Harvested By):</span><strong class="text-info" id="vh-farmer">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Pang-ilang Pitas (Flush #):</span><strong id="vh-flush">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Sariwang Timbang (Fresh Weight):</span><strong class="text-success" id="vh-weight">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Timbang ng Fruiting Bags:</span><strong id="vh-substrate">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Ani kada Bag / Efficiency (BE %):</span><strong id="vh-be">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Klima sa Pag-ani (Temp / Humidity):</span><strong id="vh-climate">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Kalidad (Grade):</span><strong id="vh-quality">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Petsa ng Ani (Date):</span><strong id="vh-date">—</strong></div>
-          <div class="list-group-item bg-transparent"><span class="text-muted d-block mb-1">Tala ng Magsasaka (Notes):</span><div id="vh-notes">—</div></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvested By (Farmer):</span><strong class="text-info" id="vh-farmer">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush #:</span><strong id="vh-flush">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fresh Weight:</span><strong class="text-success" id="vh-weight">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Substrate Bag Weight:</span><strong id="vh-substrate">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Yield Efficiency (BE %):</span><strong id="vh-be">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Recorded Climate (Temp / Humidity):</span><strong id="vh-climate">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Quality Grade:</span><strong id="vh-quality">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Date:</span><strong id="vh-date">—</strong></div>
+          <div class="list-group-item bg-transparent"><span class="text-muted d-block mb-1">Grower Notes:</span><div id="vh-notes">—</div></div>
         </div>
       </div>
       <div class="modal-footer border-top border-secondary">
-        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Isara (Close)</button>
+        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>
@@ -2292,14 +2292,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=51"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=52"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v51) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v52) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v51') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v52') {
                     caches.delete(name);
                 }
             });

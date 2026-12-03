@@ -3060,8 +3060,8 @@ function renderBatchesTable() {
             <td>${stageBadge}</td>
             <td>
                 ${promoteBtn}
-                <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" title="Itala ang Ani para sa batch na ito" onclick="openHarvestModalForBatch('${b.id}')">
-                    <i class="fas fa-basket-shopping me-1"></i> Ani
+                <button class="btn btn-sm btn-outline-success py-0 px-2 me-1" title="Log harvest for this batch" onclick="openHarvestModalForBatch('${b.id}')">
+                    <i class="fas fa-basket-shopping me-1"></i> Harvest
                 </button>
                 <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Move batch to Archive" onclick="deleteBatch('${b.id}')">
                     <i class="fas fa-box-archive me-1"></i>Archive
@@ -3827,7 +3827,7 @@ function renderHarvestTable(logs) {
     if (!tbody) return;
 
     if (!logs || logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-3">Wala pang naitalang ani (No harvest logs recorded yet). Click "Itala ang Ani" above!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-3">No harvest logs recorded yet. Click "Log Harvest" above!</td></tr>`;
         return;
     }
 
@@ -3847,9 +3847,9 @@ function renderHarvestTable(logs) {
         if (l.temperature != null && l.humidity != null) {
             let statusBadge = '';
             if (l.climate_status === 'optimal') {
-                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded climate is within optimal range"><i class="fas fa-check-circle me-1"></i>Akma</span>`;
+                statusBadge = `<span class="badge badge-solid-emerald text-white ms-1" title="Recorded climate is within optimal range"><i class="fas fa-check-circle me-1"></i>Optimal</span>`;
             } else {
-                statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Bantayan</span>`;
+                statusBadge = `<span class="badge badge-solid-amber text-white ms-1" title="${escapeHtml(l.climate_note || 'Sub-optimal')}"><i class="fas fa-triangle-exclamation me-1"></i>Monitor</span>`;
             }
 
             climateCell = `
@@ -3869,15 +3869,15 @@ function renderHarvestTable(logs) {
                 <td><span>${escapeHtml(spName)}</span></td>
                 <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(ghCode)}</span></td>
                 <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">${escapeHtml(farmerName)}</span></td>
-                <td><span class="badge badge-solid-cyan text-white">Pitas #${l.flush_number}</span></td>
+                <td><span class="badge badge-solid-cyan text-white">Flush #${l.flush_number}</span></td>
                 <td><strong class="text-success">${l.weight_grams} g</strong> <small class="text-muted">(${l.weight_kg} kg)</small></td>
                 <td>${beBadge}</td>
                 <td>${climateCell}</td>
                 <td class="text-end text-nowrap">
-                    <button class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="Tingnan ang detalye (View full harvest details)" onclick="openViewHarvestModal(${l.id})">
+                    <button class="btn btn-sm btn-outline-info py-0 px-2 me-1" title="View full harvest details" onclick="openViewHarvestModal(${l.id})">
                         <i class="fas fa-eye me-1"></i>View
                     </button>
-                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Ilipat sa Archive (Archive record)" onclick="deleteHarvestLog(${l.id})">
+                    <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Move record to Archive" onclick="deleteHarvestLog(${l.id})">
                         <i class="fas fa-box-archive me-1"></i>Archive
                     </button>
                 </td>
@@ -3906,14 +3906,14 @@ function openViewHarvestModal(id) {
     setTxt('vh-species', spName);
     setTxt('vh-greenhouse', ghLabel);
     setTxt('vh-farmer', item.farmer_name || 'Farm Grower');
-    setTxt('vh-flush', `Pitas #${item.flush_number} (Flush ${item.flush_number})`);
+    setTxt('vh-flush', `Flush #${item.flush_number}`);
     setTxt('vh-weight', `${item.weight_grams} g (${item.weight_kg} kg)`);
     setTxt('vh-substrate', subStr);
     setTxt('vh-be', item.biological_efficiency != null ? `${item.biological_efficiency}%` : 'N/A');
     setTxt('vh-climate', climateStr);
     setTxt('vh-quality', item.quality || 'Pending Grading');
     setTxt('vh-date', item.harvested_date_formatted || item.harvested_at || '—');
-    setTxt('vh-notes', item.notes || 'Walang karagdagang tala (No additional notes).');
+    setTxt('vh-notes', item.notes || 'No additional notes.');
 
     const modalEl = document.getElementById('viewHarvestModal');
     if (modalEl && typeof bootstrap !== 'undefined') {
@@ -5306,7 +5306,7 @@ function renderLiveReportPreview() {
         variety:    { label: 'Variety',    cell: r => `<td>${escapeHtml(r.species_label || MUSHROOM_LABELS[r.mushroom_type] || r.mushroom_type)}</td>` },
         greenhouse: { label: 'Greenhouse', cell: r => `<td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">${escapeHtml(r.greenhouse_code || formatGreenhouseCode(r.incubator))}</span></td>` },
         farmer:     { label: 'Farmer',     cell: r => `<td>${escapeHtml(r.farmer_name || 'Farm Grower')}</td>` },
-        pitas:      { label: 'Pitas',      cell: r => `<td>Pitas #${r.flush_number}</td>` },
+        pitas:      { label: 'Flush',      cell: r => `<td>Flush #${r.flush_number}</td>` },
         weight:     { label: 'Weight (g)', cell: r => `<td><strong class="text-success">${r.weight_grams} g</strong></td>` },
         be:         { label: 'BE %',       cell: r => `<td>${r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—'}</td>` },
         climate:    { label: 'Climate',    cell: r => `<td><small>${r.temperature != null ? `${Number(r.temperature).toFixed(1)}°C` : '—'} / ${r.humidity != null ? `${Number(r.humidity).toFixed(0)}%` : '—'}</small></td>` },

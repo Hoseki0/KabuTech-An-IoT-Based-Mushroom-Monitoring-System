@@ -183,7 +183,7 @@ class HarvestController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Ani (harvest entry) recorded successfully!',
+            'message' => 'Harvest entry recorded successfully!',
             'data'    => $log,
         ], 201);
     }
