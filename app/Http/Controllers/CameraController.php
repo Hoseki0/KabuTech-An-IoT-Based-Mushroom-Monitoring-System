@@ -66,7 +66,7 @@ class CameraController extends Controller
         $cameraUrl = $urls['stream'];
 
         if ($cameraUrl === '' || $cameraUrl === null) {
-            abort(404, 'Camera stream not configured');
+            return $this->liveFrame();
         }
 
         $client = new Client([

@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=53">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=54">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -800,9 +800,9 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 <div class="card-body text-center camera-stream-wrap">
                     <?php
                     $cameraStreamUrl = config('iot.camera_stream_url', '');
-                    $cameraSrc = !empty($cameraStreamUrl) ? $base . '/api/camera-stream' : '';
+                    $isCloudCameraMode = empty($cameraStreamUrl);
+                    $cameraSrc = $isCloudCameraMode ? ($base . '/api/camera/live-frame') : ($base . '/api/camera-stream');
                     ?>
-                    <?php if (!empty($cameraSrc)): ?>
                     <div class="camera-player-box" id="camera-player-container">
                         <div class="camera-overlay-top">
                             <span class="camera-overlay-badge">
@@ -814,6 +814,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                         <img id="camera-stream"
                              data-src="<?php echo e($cameraSrc); ?>"
+                             data-cloud-mode="<?php echo $isCloudCameraMode ? '1' : '0'; ?>"
                              alt="Chamber Live Camera"
                              class="camera-stream-img"
                              style="display:none;"
@@ -822,9 +823,9 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     </div>
                     <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
                         <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Live Camera Unavailable</h6>
+                        <h6 class="fw-bold mb-1">Live Camera Standby</h6>
                         <p class="text-muted small mb-3">
-                            Make sure the chamber camera is powered on, then click Refresh.
+                            Waiting for live frames from the ESP32-CAM. Make sure the camera is powered on and connected to 2.4 GHz Wi-Fi, then click Refresh.
                         </p>
                         <div class="d-flex justify-content-center gap-2 flex-wrap">
                             <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
@@ -835,13 +836,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                             </button>
                         </div>
                     </div>
-                    <?php else: ?>
-                    <div class="camera-offline-msg">
-                        <i class="fas fa-camera text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Chamber Camera Not Set Up</h6>
-                        <p class="text-muted small mb-0">Power on the chamber camera to view live photos of your mushrooms.</p>
-                    </div>
-                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -2286,14 +2280,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=53"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=54"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v53) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v54) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v53') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v54') {
                     caches.delete(name);
                 }
             });

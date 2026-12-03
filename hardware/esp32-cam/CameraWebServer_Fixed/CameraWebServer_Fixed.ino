@@ -13,6 +13,13 @@
 #include "esp_camera.h"
 #include <WiFi.h>
 #include <WiFiManager.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+
+// Cloud dashboard frame upload endpoint (allows Live Camera to display on Vercel from anywhere)
+const char* CLOUD_FRAME_URL = "https://kabutech-one.vercel.app/api/camera/frame";
+const uint32_t CLOUD_PUSH_INTERVAL_MS = 3000;
+static uint32_t lastCloudPushMs = 0;
 
 // Most ESP32-CAM-style modules use GPIO4 for the onboard flash LED.
 // If your board doesn't have a flash LED, this is harmless.
@@ -300,9 +307,43 @@ void setup() {
   Serial.println(":81/stream");
 }
 
+static void pushFrameToCloud() {
+  if (WiFi.status() != WL_CONNECTED || strlen(CLOUD_FRAME_URL) == 0) return;
+
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (!fb || fb->len < 200) {
+    if (fb) esp_camera_fb_return(fb);
+    return;
+  }
+
+  WiFiClientSecure client;
+  client.setInsecure();
+  client.setHandshakeTimeout(12);
+
+  HTTPClient http;
+  http.setReuse(false);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setConnectTimeout(10000);
+  http.setTimeout(10000);
+
+  if (http.begin(client, CLOUD_FRAME_URL)) {
+    http.addHeader("Content-Type", "image/jpeg");
+    int code = http.POST(fb->buf, fb->len);
+    Serial.printf("[cloud-cam] POST frame (%u bytes) -> %d\n", (unsigned)fb->len, code);
+    http.end();
+  }
+
+  esp_camera_fb_return(fb);
+}
+
 void loop() {
   if (WiFi.status() != WL_CONNECTED) {
     reconnectWiFi();
   }
-  delay(3000);
+  const uint32_t now = millis();
+  if (now - lastCloudPushMs >= CLOUD_PUSH_INTERVAL_MS) {
+    lastCloudPushMs = now;
+    pushFrameToCloud();
+  }
+  delay(200);
 }

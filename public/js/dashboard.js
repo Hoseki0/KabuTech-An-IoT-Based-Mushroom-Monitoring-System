@@ -4460,23 +4460,41 @@ function initCameraStream() {
     const streamEl = document.getElementById('camera-stream');
     if (!streamEl) return;
 
+    const isCloudMode = streamEl.dataset.cloudMode === '1';
+
     // Check camera status first so an offline ESP32-CAM doesn't block single-worker PHP
     checkCameraStatus().then((isOnline) => {
+        if (isCloudMode) {
+            if (isOnline) {
+                setCameraMode('snapshot');
+            } else {
+                const offlineEl = document.getElementById('camera-offline');
+                if (offlineEl) offlineEl.style.display = 'block';
+                updateCameraBadge('offline', 'STANDBY');
+            }
+            return;
+        }
         if (isOnline && streamEl.dataset.src && !streamEl.src) {
             streamEl.style.display = 'block';
             streamEl.src = `${streamEl.dataset.src}?_t=${Date.now()}`;
         }
     });
 
-    // Auto health-check interval for stalled MJPEG stream (register once)
+    // Auto health-check interval for stalled stream or cloud standby recovery (register once)
     if (!cameraHealthTimer) {
         cameraHealthTimer = setInterval(function() {
+            if (isCloudMode && !cameraSnapshotTimer) {
+                checkCameraStatus().then((online) => {
+                    if (online) setCameraMode('snapshot');
+                });
+                return;
+            }
             if (cameraMode === 'mjpeg' && streamEl.style.display !== 'none' && streamEl.src) {
                 if (streamEl.complete && streamEl.naturalWidth === 0) {
                     retryCameraStream();
                 }
             }
-        }, 15000);
+        }, 10000);
     }
 }
 
