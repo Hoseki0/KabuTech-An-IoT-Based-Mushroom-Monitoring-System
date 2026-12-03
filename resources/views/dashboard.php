@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=52">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=53">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -188,12 +188,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 <a href="#" class="sidebar-link" id="sidebar-incubator" onclick="showSection('incubator'); setSidebarActive(this); return false;">
                     <span class="sidebar-icon"><i class="fas fa-warehouse"></i></span>
                     <span class="sidebar-label">Greenhouses</span>
-                </a>
-            </li>
-            <li>
-                <a href="#" class="sidebar-link" id="sidebar-camera-gallery" onclick="showSection('camera-gallery'); setSidebarActive(this); return false;">
-                    <span class="sidebar-icon"><i class="fas fa-video"></i></span>
-                    <span class="sidebar-label">Live Camera</span>
                 </a>
             </li>
         </ul>
@@ -765,6 +759,107 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         </div>
     </div>
 
+    <!-- Live Camera Monitoring & Snapshots Gallery (Dashboard) -->
+    <div class="row g-4 mt-2" id="dashboard-live-camera-row">
+        <div class="col-12">
+            <div class="card glass-card">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-semibold"><i class="fas fa-video me-2 text-success"></i>Live Camera</span>
+                        <span id="camera-status-pill" class="camera-overlay-badge" style="font-size:0.7rem; padding: 0.15rem 0.5rem;">
+                            <span id="camera-pulse-indicator" class="camera-pulse-dot connecting"></span>
+                            <span id="camera-status-text">READY</span>
+                        </span>
+                        <span class="badge bg-dark border border-secondary small" id="camera-sensor-check-pill">
+                            <i class="fas fa-thermometer-half text-danger me-1"></i><span id="cam-check-temp">--°C</span> &bull; <i class="fas fa-tint text-info mx-1"></i><span id="cam-check-hum">--%</span>
+                        </span>
+                    </div>
+                    <div class="camera-toolbar">
+                        <div class="btn-group btn-group-sm" role="group" aria-label="Camera view mode">
+                            <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth live video view">
+                                <i class="fas fa-play-circle me-1"></i>Live View
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1-second photo refresh mode">
+                                <i class="fas fa-sync me-1"></i>Fast Refresh
+                            </button>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle Camera Light">
+                            <i class="fas fa-lightbulb"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and save photo">
+                            <i class="fas fa-camera me-1"></i>Capture
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleCameraFullscreen()" title="Fullscreen view">
+                            <i class="fas fa-expand"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Refresh camera">
+                            <i class="fas fa-redo-alt"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body text-center camera-stream-wrap">
+                    <?php
+                    $cameraStreamUrl = config('iot.camera_stream_url', '');
+                    $cameraSrc = !empty($cameraStreamUrl) ? $base . '/api/camera-stream' : '';
+                    ?>
+                    <?php if (!empty($cameraSrc)): ?>
+                    <div class="camera-player-box" id="camera-player-container">
+                        <div class="camera-overlay-top">
+                            <span class="camera-overlay-badge">
+                                <i class="fas fa-video text-success"></i> Greenhouse Live Camera
+                            </span>
+                            <span class="camera-overlay-badge" id="camera-fps-badge">
+                                <i class="fas fa-circle text-success" style="font-size: 0.5rem;"></i> <span id="camera-stream-info">Loading…</span>
+                            </span>
+                        </div>
+                        <img id="camera-stream"
+                             data-src="<?php echo e($cameraSrc); ?>"
+                             alt="Chamber Live Camera"
+                             class="camera-stream-img"
+                             style="display:none;"
+                             onload="onCameraStreamLoad(this)"
+                             onerror="window.cameraStreamError && window.cameraStreamError(this);">
+                    </div>
+                    <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
+                        <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
+                        <h6 class="fw-bold mb-1 text-white">Live Camera Unavailable</h6>
+                        <p class="text-muted small mb-3">
+                            Make sure the chamber camera is powered on, then click Refresh.
+                        </p>
+                        <div class="d-flex justify-content-center gap-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
+                                <i class="fas fa-sync me-1"></i> Switch to Fast Refresh
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()">
+                                <i class="fas fa-redo-alt me-1"></i> Refresh Camera
+                            </button>
+                        </div>
+                    </div>
+                    <?php else: ?>
+                    <div class="camera-offline-msg">
+                        <i class="fas fa-camera text-muted fa-3x mb-3"></i>
+                        <h6 class="fw-bold mb-1 text-white">Chamber Camera Not Set Up</h6>
+                        <p class="text-muted small mb-0">Power on the chamber camera to view live photos of your mushrooms.</p>
+                    </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 mb-4">
+            <div class="card glass-card">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="fw-semibold"><i class="fas fa-camera me-2 text-danger"></i>Camera Snapshot Gallery</span>
+                    <button class="btn btn-sm btn-danger px-3" onclick="triggerCameraSnapshot()"><i class="fas fa-camera me-1"></i> Capture Snapshot Now</button>
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 mb-3" id="camera-snapshots-grid">
+                        <div class="col-12 text-center text-muted py-4">Loading camera snapshots gallery…</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     </div><!-- /#overview-section -->
 
     <!-- History -->
@@ -1208,7 +1303,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                         <div class="col-md-4">
                             <div class="p-2 rounded" style="background: rgba(16, 185, 129, 0.08); border: 1px solid var(--color-border);">
-                                <div class="small text-muted mb-1"><i class="fas fa-chart-line me-1 text-warning"></i>Yield Efficiency (BE %)</div>
+                                <div class="small text-muted mb-1"><i class="fas fa-chart-line me-1 text-warning"></i>Average Harvest Yield (%)</div>
                                 <div class="h4 mb-0 fw-bold text-warning" id="harvest-summary-avg-be">0.0%</div>
                             </div>
                         </div>
@@ -1252,8 +1347,8 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     <option value="date_asc">Oldest First</option>
                                     <option value="weight_desc">Weight: Highest</option>
                                     <option value="weight_asc">Weight: Lowest</option>
-                                    <option value="be_desc">BE%: Highest</option>
-                                    <option value="be_asc">BE%: Lowest</option>
+                                    <option value="be_desc">Yield %: Highest</option>
+                                    <option value="be_asc">Yield %: Lowest</option>
                                 </select>
                                 <button type="button" class="btn btn-sm btn-outline-secondary px-2" onclick="resetHarvestFilters()" title="Reset filters"><i class="fas fa-rotate-left"></i></button>
                             </div>
@@ -1272,7 +1367,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     <th>Farmer</th>
                                     <th>Flush #</th>
                                     <th style="cursor:pointer;" onclick="toggleHarvestSort('weight')">Fresh Weight <i class="fas fa-sort ms-1 small text-muted"></i></th>
-                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('be')">BE % <i class="fas fa-sort ms-1 small text-muted"></i></th>
+                                    <th style="cursor:pointer;" onclick="toggleHarvestSort('be')">Yield % <i class="fas fa-sort ms-1 small text-muted"></i></th>
                                     <th>Greenhouse Climate</th>
                                     <th class="text-end">Action</th>
                                 </tr>
@@ -1417,7 +1512,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="farmer" checked onchange="renderLiveReportPreview()"> Farmer</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="pitas" checked onchange="renderLiveReportPreview()"> Flush</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="weight" checked onchange="renderLiveReportPreview()"> Weight (g)</label>
-                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="be" checked onchange="renderLiveReportPreview()"> BE %</label>
+                                                <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="be" checked onchange="renderLiveReportPreview()"> Yield %</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="climate" checked onchange="renderLiveReportPreview()"> Climate</label>
                                             </div>
                                         </div>
@@ -1455,7 +1550,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                         <th>Farmer</th>
                                         <th>Flush</th>
                                         <th>Weight (g)</th>
-                                        <th>BE %</th>
+                                        <th>Yield %</th>
                                         <th>Climate</th>
                                     </tr>
                                 </thead>
@@ -1626,107 +1721,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             </div>
         </div>
     </div>
-
-    <!-- Live Camera Monitoring & Snapshots Gallery Section -->
-    <div class="row g-4 mt-4 d-none" id="camera-gallery-section">
-        <div class="col-12">
-            <div class="card glass-card">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="fw-semibold"><i class="fas fa-video me-2 text-success"></i>Greenhouse Wide-View Camera Overview</span>
-                        <span id="camera-status-pill" class="camera-overlay-badge" style="font-size:0.7rem; padding: 0.15rem 0.5rem;">
-                            <span id="camera-pulse-indicator" class="camera-pulse-dot connecting"></span>
-                            <span id="camera-status-text">READY</span>
-                        </span>
-                        <span class="badge bg-dark border border-secondary small" id="camera-sensor-check-pill">
-                            <i class="fas fa-thermometer-half text-danger me-1"></i><span id="cam-check-temp">--°C</span> &bull; <i class="fas fa-tint text-info mx-1"></i><span id="cam-check-hum">--%</span>
-                        </span>
-                    </div>
-                    <div class="camera-toolbar">
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Camera view mode">
-                            <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth live video view">
-                                <i class="fas fa-play-circle me-1"></i>Live View
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1-second photo refresh mode">
-                                <i class="fas fa-sync me-1"></i>Fast Refresh
-                            </button>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle Camera Light">
-                            <i class="fas fa-lightbulb"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and save photo">
-                            <i class="fas fa-camera me-1"></i>Capture
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleCameraFullscreen()" title="Fullscreen view">
-                            <i class="fas fa-expand"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Refresh camera">
-                            <i class="fas fa-redo-alt"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="card-body text-center camera-stream-wrap">
-                    <?php
-                    $cameraStreamUrl = config('iot.camera_stream_url', '');
-                    $cameraSrc = !empty($cameraStreamUrl) ? $base . '/api/camera-stream' : '';
-                    ?>
-                    <?php if (!empty($cameraSrc)): ?>
-                    <div class="camera-player-box" id="camera-player-container">
-                        <div class="camera-overlay-top">
-                            <span class="camera-overlay-badge">
-                                <i class="fas fa-video text-success"></i> Whole Greenhouse Camera (A / B / C)
-                            </span>
-                            <span class="camera-overlay-badge" id="camera-fps-badge">
-                                <i class="fas fa-circle text-success" style="font-size: 0.5rem;"></i> <span id="camera-stream-info">Loading…</span>
-                            </span>
-                        </div>
-                        <img id="camera-stream"
-                             data-src="<?php echo e($cameraSrc); ?>"
-                             alt="Chamber Live Camera"
-                             class="camera-stream-img"
-                             style="display:none;"
-                             onload="onCameraStreamLoad(this)"
-                             onerror="window.cameraStreamError && window.cameraStreamError(this);">
-                    </div>
-                    <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
-                        <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Live Camera Unavailable</h6>
-                        <p class="text-muted small mb-3">
-                            Make sure the chamber camera is powered on, then click Refresh.
-                        </p>
-                        <div class="d-flex justify-content-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
-                                <i class="fas fa-sync me-1"></i> Switch to Fast Refresh
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()">
-                                <i class="fas fa-redo-alt me-1"></i> Refresh Camera
-                            </button>
-                        </div>
-                    </div>
-                    <?php else: ?>
-                    <div class="camera-offline-msg">
-                        <i class="fas fa-camera text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1 text-white">Chamber Camera Not Set Up</h6>
-                        <p class="text-muted small mb-0">Power on the chamber camera to view live photos of your mushrooms.</p>
-                    </div>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 mb-4">
-            <div class="card glass-card">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="fw-semibold"><i class="fas fa-camera me-2 text-danger"></i>Camera Snapshot Archiving &amp; Gallery</span>
-                    <button class="btn btn-sm btn-danger px-3" onclick="triggerCameraSnapshot()"><i class="fas fa-camera me-1"></i> Capture Snapshot Now</button>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3 mb-3" id="camera-snapshots-grid">
-                        <div class="col-12 text-center text-muted py-4">Loading camera snapshots gallery…</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div><!-- /#camera-gallery-section -->
 
     <!-- ── Settings, Temp/Humidity Range & Theme/Logo Module ── -->
     <div class="row g-4 mt-4 d-none" id="settings-section">
@@ -1953,7 +1947,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush #:</span><strong id="vh-flush">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fresh Weight:</span><strong class="text-success" id="vh-weight">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Substrate Bag Weight:</span><strong id="vh-substrate">—</strong></div>
-          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Yield Efficiency (BE %):</span><strong id="vh-be">—</strong></div>
+          <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Yield (%):</span><strong id="vh-be">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Recorded Climate (Temp / Humidity):</span><strong id="vh-climate">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Quality Grade:</span><strong id="vh-quality">—</strong></div>
           <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Date:</span><strong id="vh-date">—</strong></div>
@@ -2145,7 +2139,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 <th>Avg Fruiting Days</th>
                 <th>Target Temp</th>
                 <th>Target Humidity</th>
-                <th>Avg Yield (BE%)</th>
+                <th>Average Yield (%)</th>
                 <th>Accuracy</th>
                 <th>Data Source</th>
               </tr>
@@ -2292,14 +2286,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=52"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=53"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v52) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v53) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v52') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v53') {
                     caches.delete(name);
                 }
             });

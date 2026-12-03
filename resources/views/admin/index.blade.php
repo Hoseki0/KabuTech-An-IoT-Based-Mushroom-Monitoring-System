@@ -687,7 +687,7 @@
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvested By (Farmer):</span><strong class="text-info" id="avh-farmer">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush #:</span><strong id="avh-flush">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fresh Harvest Weight:</span><strong class="text-success" id="avh-weight">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Yield Efficiency (BE%):</span><strong id="avh-be">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Yield (%):</span><strong id="avh-be">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Recorded Climate:</span><strong id="avh-climate">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Quality Grade:</span><strong id="avh-quality">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Date:</span><strong id="avh-date">—</strong></div>

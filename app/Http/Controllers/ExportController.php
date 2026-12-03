@@ -303,7 +303,7 @@ class ExportController extends Controller
                 'Flush #',
                 'Fresh Weight (g)',
                 'Fruiting Bag Weight (g)',
-                'Yield Efficiency BE (%)',
+                'Harvest Yield (%)',
                 'Avg Temp (°C)',
                 'Avg Humidity (%)',
                 'Notes',
@@ -343,7 +343,7 @@ class ExportController extends Controller
     {
         $records = $this->buildHarvestQuery($request)->get();
 
-        $headers = ['ID', 'Fruiting Bag Group', 'Mushroom Variety', 'Greenhouse', 'Farmer', 'Flush #', 'Fresh Weight (g)', 'Bag Weight (g)', 'BE (%)', 'Avg Temp (°C)', 'Avg Hum (%)', 'Quality', 'Harvested Date'];
+        $headers = ['ID', 'Fruiting Bag Group', 'Mushroom Variety', 'Greenhouse', 'Farmer', 'Flush #', 'Fresh Weight (g)', 'Bag Weight (g)', 'Harvest Yield (%)', 'Avg Temp (°C)', 'Avg Hum (%)', 'Quality', 'Harvested Date'];
         $rows = $records->map(fn ($r) => [
             $r->id,
             $r->batch_name,
@@ -379,7 +379,7 @@ class ExportController extends Controller
         $summaryCards = [
             ['label' => 'Total Flushes', 'value' => (string) $records->count()],
             ['label' => 'Total Harvest Yield', 'value' => number_format($totalGrams / 1000, 2) . ' kg (' . number_format($totalGrams, 0) . ' g)'],
-            ['label' => 'Avg Efficiency (BE%)', 'value' => $avgBe !== null ? number_format((float) $avgBe, 1) . '%' : '--'],
+            ['label' => 'Average Yield (%)', 'value' => $avgBe !== null ? number_format((float) $avgBe, 1) . '%' : '--'],
             ['label' => 'Farmers Included', 'value' => (string) max(1, $records->pluck('farmer_name')->filter()->unique()->count())],
         ];
 
@@ -391,7 +391,7 @@ class ExportController extends Controller
             'farmer'     => ['Farmer', fn ($r) => $r->farmer_name ?: 'Farm Grower'],
             'pitas'      => ['Flush', fn ($r) => '#' . $r->flush_number],
             'weight'     => ['Weight (g)', fn ($r) => number_format((float) $r->weight_grams, 1)],
-            'be'         => ['BE %', fn ($r) => $r->biological_efficiency !== null ? number_format((float) $r->biological_efficiency, 1) . '%' : '--'],
+            'be'         => ['Yield %', fn ($r) => $r->biological_efficiency !== null ? number_format((float) $r->biological_efficiency, 1) . '%' : '--'],
             'climate'    => ['Climate', fn ($r) => ($r->temperature !== null ? number_format((float) $r->temperature, 1) . '°C' : '--') . ' / ' . ($r->humidity !== null ? number_format((float) $r->humidity, 0) . '%' : '--')],
         ];
         $reqCols = array_filter(array_map('trim', explode(',', (string) $request->query('columns', ''))));

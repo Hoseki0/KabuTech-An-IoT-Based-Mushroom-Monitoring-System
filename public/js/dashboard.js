@@ -238,15 +238,19 @@ function showSection(section) {
         runLiveSensorCheck(true);
         loadHardwareDiagnostics();
     } else if (section === 'camera-gallery') {
-        if (cameraSec) cameraSec.classList.remove('d-none');
+        if (overview) overview.classList.remove('d-none');
         initCameraStream();
         loadCameraSnapshots();
+        const camRow = document.getElementById('dashboard-live-camera-row');
+        if (camRow) camRow.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else if (section === 'settings') {
         if (settingsSec) settingsSec.classList.remove('d-none');
         loadSystemSettingsIntoForm();
         runLiveSensorCheck(true);
     } else {
         if (overview) overview.classList.remove('d-none');
+        initCameraStream();
+        loadCameraSnapshots();
         setTimeout(() => {
             if (dashboardThChart) dashboardThChart.resize();
             if (tempSparklineChart) tempSparklineChart.resize();
@@ -4334,7 +4338,7 @@ async function loadCameraSnapshots() {
 }
 
 async function triggerCameraSnapshot(btnEl) {
-    const triggerBtn = btnEl || event?.currentTarget || document.querySelector('#camera-gallery-section button.btn-danger');
+    const triggerBtn = btnEl || event?.currentTarget || document.querySelector('#dashboard-live-camera-row button.btn-danger');
     if (triggerBtn) {
         triggerBtn.classList.add('btn-loading');
         triggerBtn.disabled = true;
@@ -5308,7 +5312,7 @@ function renderLiveReportPreview() {
         farmer:     { label: 'Farmer',     cell: r => `<td>${escapeHtml(r.farmer_name || 'Farm Grower')}</td>` },
         pitas:      { label: 'Flush',      cell: r => `<td>Flush #${r.flush_number}</td>` },
         weight:     { label: 'Weight (g)', cell: r => `<td><strong class="text-success">${r.weight_grams} g</strong></td>` },
-        be:         { label: 'BE %',       cell: r => `<td>${r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—'}</td>` },
+        be:         { label: 'Yield %',    cell: r => `<td>${r.biological_efficiency != null ? `${r.biological_efficiency}%` : '—'}</td>` },
         climate:    { label: 'Climate',    cell: r => `<td><small>${r.temperature != null ? `${Number(r.temperature).toFixed(1)}°C` : '—'} / ${r.humidity != null ? `${Number(r.humidity).toFixed(0)}%` : '—'}</small></td>` },
     };
 
@@ -5548,6 +5552,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 4. Preload Maintained Climate Ranges into Manual Entry & Settings
+    // 4. Preload Maintained Climate Ranges & Initialize Live Camera on Dashboard
     loadSystemSettingsIntoForm();
+    initCameraStream();
+    loadCameraSnapshots();
 });
