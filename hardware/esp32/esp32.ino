@@ -45,8 +45,8 @@
 // ---------------------------------------------------------------------------
 // Enter your Wi-Fi name & password below for direct connection.
 // If left empty (""), it will use the WiFiManager portal "KABUTECH-ESP32-SETUP".
-const char *WIFI_SSID     = "Deans_Office_5G_EXT";
-const char *WIFI_PASSWORD = "D3@ns0ffice.5G@2026";
+const char *WIFI_SSID     = "Converge_2.4GHz_7JcC";
+const char *WIFI_PASSWORD = "tAt6ZPVW";
 
 static char BASE_URL[128] =
     "https://kabutech-one.vercel.app";
