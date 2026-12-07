@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=55">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=56">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -745,11 +745,18 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                 <p class="mush-qa-a mb-1" id="grow-fruiting-text">Keep conditions on target for an estimate.</p>
                                 <p class="mush-qa-a mb-0" id="grow-prediction-text">Click “Start Fruiting” once pinheads form on your bags.</p>
                                 <span class="d-none" id="grow-incubation-text"></span>
-                                <div id="ml-prediction-progress-container" class="d-none">
-                                    <span id="ml-growth-pct">0%</span>
-                                    <div id="ml-growth-progress-bar"></div>
-                                    <span id="ml-growth-velocity"></span>
-                                    <span id="ml-confidence-badge"></span>
+                                <div id="ml-prediction-progress-container" class="d-none mt-2 pt-2 border-top border-secondary border-opacity-25">
+                                    <div class="d-flex justify-content-between align-items-center small mb-1" style="font-size: 0.74rem;">
+                                        <span class="text-muted">Fruiting Progress</span>
+                                        <strong class="mush-text-cream" id="ml-growth-pct">0%</strong>
+                                    </div>
+                                    <div class="progress mush-progress mb-2" style="height: 6px;">
+                                        <div id="ml-growth-progress-bar" class="mush-bar" role="progressbar" style="width: 0%; height: 100%;"></div>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted" style="font-size: 0.72rem;">
+                                        <span id="ml-growth-velocity"></span>
+                                        <span id="ml-confidence-badge"></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2280,14 +2287,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=55"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=56"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v55) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v56) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v55') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v56') {
                     caches.delete(name);
                 }
             });
