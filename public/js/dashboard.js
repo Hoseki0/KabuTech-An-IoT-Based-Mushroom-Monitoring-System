@@ -2180,6 +2180,7 @@ async function fetchGrowOverview() {
         if (select && g.mushroom_type) {
             select.value = g.mushroom_type;
         }
+        syncManualEntryRangesToMushroom(select?.value || g.mushroom_type || 'oyster_white');
 
         const badge = document.getElementById('env-status-badge');
         if (badge) {
@@ -2484,10 +2485,12 @@ function updatePredictiveForecastDisplay(growData) {
 function setupGrowControls() {
     const select = document.getElementById('mushroom-type-select');
     if (select) {
+        syncManualEntryRangesToMushroom(select.value);
         select.addEventListener('change', async () => {
+            syncManualEntryRangesToMushroom(select.value);
             try {
                 await putGrowSettings({ mushroom_type: select.value });
-                showNotification('Mushroom type saved. AUTO misting targets updated on the device.', 'success');
+                showNotification('Mushroom type saved. Manual entry & AUTO targets synced to selected mushroom.', 'success');
                 await fetchGrowOverview();
             } catch (e) {
                 showNotification(e.message || 'Could not save mushroom type', 'error');
@@ -3297,6 +3300,48 @@ function fillManualSensorFromLive(scope) {
 }
 window.fillManualSensorFromLive = fillManualSensorFromLive;
 
+function syncManualEntryRangesToMushroom(speciesKey) {
+    const key = speciesKey || document.getElementById('mushroom-type-select')?.value || 'oyster_white';
+    const profile = MUSHROOM_CATALOG[key] || MUSHROOM_CATALOG.oyster_white || {
+        label: 'White Oyster Mushroom',
+        temp_min: 15,
+        temp_max: 24,
+        hum_min: 80,
+        hum_max: 95,
+    };
+
+    const tMin = Number(profile.temp_min ?? 15);
+    const tMax = Number(profile.temp_max ?? 24);
+    const hMin = Number(profile.hum_min ?? 80);
+    const hMax = Number(profile.hum_max ?? 95);
+
+    ['overview', 'history'].forEach(scope => {
+        const tempEl = document.getElementById(`manual-temp-${scope}`);
+        const humEl  = document.getElementById(`manual-hum-${scope}`);
+        const tMinEl = document.getElementById(`manual-tmin-${scope}`);
+        const tMaxEl = document.getElementById(`manual-tmax-${scope}`);
+        const hMinEl = document.getElementById(`manual-hmin-${scope}`);
+        const hMaxEl = document.getElementById(`manual-hmax-${scope}`);
+
+        if (tMinEl) tMinEl.value = tMin;
+        if (tMaxEl) tMaxEl.value = tMax;
+        if (hMinEl) hMinEl.value = hMin;
+        if (hMaxEl) hMaxEl.value = hMax;
+
+        if (tempEl) {
+            tempEl.min = String(tMin);
+            tempEl.max = String(tMax);
+            tempEl.placeholder = `${tMin} – ${tMax} °C`;
+        }
+        if (humEl) {
+            humEl.min = String(hMin);
+            humEl.max = String(hMax);
+            humEl.placeholder = `${hMin} – ${hMax} %`;
+        }
+    });
+}
+window.syncManualEntryRangesToMushroom = syncManualEntryRangesToMushroom;
+
 async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, tMinInputId, tMaxInputId, hMinInputId, hMaxInputId, formEl, collapseId }) {
     const tempVal = parseFloat(document.getElementById(tempInputId)?.value);
     const humVal  = parseFloat(document.getElementById(humInputId)?.value);
@@ -3308,6 +3353,28 @@ async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, tMi
 
     if (isNaN(tempVal) || isNaN(humVal)) {
         showNotification('Please enter valid temperature and humidity values.', 'warning');
+        return;
+    }
+
+    const selectedKey = document.getElementById('mushroom-type-select')?.value || 'oyster_white';
+    const profile = MUSHROOM_CATALOG[selectedKey] || MUSHROOM_CATALOG.oyster_white || {
+        label: 'Selected Mushroom',
+        temp_min: 15,
+        temp_max: 24,
+        hum_min: 80,
+        hum_max: 95,
+    };
+    const reqTMin = tMinRaw !== '' ? parseFloat(tMinRaw) : Number(profile.temp_min ?? 15);
+    const reqTMax = tMaxRaw !== '' ? parseFloat(tMaxRaw) : Number(profile.temp_max ?? 24);
+    const reqHMin = hMinRaw !== '' ? parseFloat(hMinRaw) : Number(profile.hum_min ?? 80);
+    const reqHMax = hMaxRaw !== '' ? parseFloat(hMaxRaw) : Number(profile.hum_max ?? 95);
+
+    if (tempVal < reqTMin || tempVal > reqTMax) {
+        showNotification(`Temperature must be between ${reqTMin}°C and ${reqTMax}°C for ${profile.label || 'the selected mushroom'}.`, 'warning');
+        return;
+    }
+    if (humVal < reqHMin || humVal > reqHMax) {
+        showNotification(`Humidity must be between ${reqHMin}% and ${reqHMax}% for ${profile.label || 'the selected mushroom'}.`, 'warning');
         return;
     }
 
