@@ -45,8 +45,8 @@
 // ---------------------------------------------------------------------------
 // Enter your Wi-Fi name & password below for direct connection.
 // If left empty (""), it will use the WiFiManager portal "KABUTECH-ESP32-SETUP".
-const char *WIFI_SSID     = "Converge_2.4GHz_7JcC";
-const char *WIFI_PASSWORD = "tAt6ZPVW";
+const char *WIFI_SSID     = "Xiaomi14";
+const char *WIFI_PASSWORD = "12345678";
 
 static char BASE_URL[128] =
     "https://kabutech-one.vercel.app";
@@ -84,9 +84,9 @@ const char *PING_URL = "/api/ping";
 // Hysteresis: light turns ON below temp_min, OFF once temp >= temp_min + this
 const float HEAT_LIGHT_HYSTERESIS_C = 1.0f;
 
-// Send sensor reading every 5 seconds, and poll manual relay commands every 3 seconds (fits Vercel Free Hobby limits 24/7)
-const uint32_t UPDATE_INTERVAL_MS = 5000;
-const uint32_t CONTROL_POLL_INTERVAL_MS = 3000;
+// Send sensor reading every 30 seconds, and poll manual relay commands every 10 seconds (cuts Vercel usage ~80%)
+const uint32_t UPDATE_INTERVAL_MS = 30000;
+const uint32_t CONTROL_POLL_INTERVAL_MS = 10000;
 static uint32_t lastControlPollTick = 0;
 
 // BOOT button – hold ~3 s on power-up to erase saved Wi-Fi

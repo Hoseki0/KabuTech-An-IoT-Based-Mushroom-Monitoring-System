@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=54">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=55">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -2280,14 +2280,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=54"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=55"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v54) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v55) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v54') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v55') {
                     caches.delete(name);
                 }
             });

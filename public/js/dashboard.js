@@ -163,15 +163,29 @@ document.addEventListener('DOMContentLoaded', function() {
     startLiveClock();
     setTimeout(initCameraStream, 800);
 
-    // Polling intervals — staggered to avoid simultaneous requests
-    updateInterval  = setInterval(fetchSensorData,   4000);
-    boxesInterval   = setInterval(fetchBoxesData,    4000);
-    historyInterval = setInterval(fetchHistory,      8000);
-    mistingInterval = setInterval(fetchMistingStatus, 12000);
-    growInterval    = setInterval(fetchGrowOverview,  15000);
-    setInterval(fetchNotifications, 30000);
+    // Polling intervals — optimized for low Vercel / serverless usage
+    let notifInterval = null;
+    const startDashboardIntervals = () => {
+        clearInterval(updateInterval);
+        clearInterval(boxesInterval);
+        clearInterval(historyInterval);
+        clearInterval(mistingInterval);
+        clearInterval(growInterval);
+        clearInterval(notifInterval);
 
-    // Page Visibility API — pause expensive polls when tab is hidden
+        updateInterval  = setInterval(fetchSensorData,    15000);
+        boxesInterval   = setInterval(() => {
+            const inc = document.getElementById('incubator-section');
+            if (inc && !inc.classList.contains('d-none')) fetchBoxesData();
+        }, 30000);
+        historyInterval = setInterval(fetchHistory,       45000);
+        mistingInterval = setInterval(fetchMistingStatus, 30000);
+        growInterval    = setInterval(fetchGrowOverview,  60000);
+        notifInterval   = setInterval(fetchNotifications, 120000);
+    };
+    startDashboardIntervals();
+
+    // Page Visibility API — pause all polling & camera refresh when tab is hidden
     document.addEventListener('visibilitychange', function() {
         if (document.hidden) {
             clearInterval(updateInterval);
@@ -179,15 +193,18 @@ document.addEventListener('DOMContentLoaded', function() {
             clearInterval(historyInterval);
             clearInterval(mistingInterval);
             clearInterval(growInterval);
+            clearInterval(notifInterval);
+            if (cameraSnapshotTimer) {
+                clearInterval(cameraSnapshotTimer);
+                cameraSnapshotTimer = null;
+            }
         } else {
-            // Immediately refresh on tab focus
             fetchSensorData();
-            fetchBoxesData();
-            updateInterval  = setInterval(fetchSensorData,   4000);
-            boxesInterval   = setInterval(fetchBoxesData,    4000);
-            historyInterval = setInterval(fetchHistory,      8000);
-            mistingInterval = setInterval(fetchMistingStatus, 12000);
-            growInterval    = setInterval(fetchGrowOverview,  15000);
+            startDashboardIntervals();
+            if (cameraMode === 'snapshot') {
+                fetchNextSnapshotFrame();
+                cameraSnapshotTimer = setInterval(fetchNextSnapshotFrame, 5000);
+            }
         }
     });
 });
@@ -4483,6 +4500,7 @@ function initCameraStream() {
     // Auto health-check interval for stalled stream or cloud standby recovery (register once)
     if (!cameraHealthTimer) {
         cameraHealthTimer = setInterval(function() {
+            if (document.hidden) return;
             if (isCloudMode && !cameraSnapshotTimer) {
                 checkCameraStatus().then((online) => {
                     if (online) setCameraMode('snapshot');
@@ -4494,7 +4512,7 @@ function initCameraStream() {
                     retryCameraStream();
                 }
             }
-        }, 10000);
+        }, 60000);
     }
 }
 
@@ -4584,11 +4602,12 @@ function setCameraMode(mode) {
     } else {
         updateCameraBadge('connecting', 'REFRESH MODE');
         fetchNextSnapshotFrame();
-        cameraSnapshotTimer = setInterval(fetchNextSnapshotFrame, 1200);
+        cameraSnapshotTimer = setInterval(fetchNextSnapshotFrame, 5000);
     }
 }
 
 function fetchNextSnapshotFrame() {
+    if (document.hidden) return;
     const streamEl = document.getElementById('camera-stream');
     if (!streamEl || cameraIsLoading) return;
 
@@ -5570,8 +5589,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 4. Preload Maintained Climate Ranges & Initialize Live Camera on Dashboard
+    // 4. Preload Maintained Climate Ranges & Snapshot Gallery
     loadSystemSettingsIntoForm();
-    initCameraStream();
     loadCameraSnapshots();
 });

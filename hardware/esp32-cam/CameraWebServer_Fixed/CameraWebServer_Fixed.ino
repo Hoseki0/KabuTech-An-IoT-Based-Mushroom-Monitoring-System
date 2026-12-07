@@ -18,7 +18,7 @@
 
 // Cloud dashboard frame upload endpoint (allows Live Camera to display on Vercel from anywhere)
 const char* CLOUD_FRAME_URL = "https://kabutech-one.vercel.app/api/camera/frame";
-const uint32_t CLOUD_PUSH_INTERVAL_MS = 3000;
+const uint32_t CLOUD_PUSH_INTERVAL_MS = 15000;
 static uint32_t lastCloudPushMs = 0;
 
 // Most ESP32-CAM-style modules use GPIO4 for the onboard flash LED.
@@ -32,8 +32,8 @@ void setupLedFlash();
 
 // Enter your Wi-Fi name & password below for INSTANT direct connection.
 // If left empty (""), it will use the WiFiManager captive portal "KABUTECH-ESP32CAM-SETUP".
-const char* WIFI_SSID     = "Converge_2.4GHz_7JcC";  // e.g. "Your_WiFi_Name"
-const char* WIFI_PASSWORD = "tAt6ZPVW";  // e.g. "Your_WiFi_Password"
+const char *WIFI_SSID     = "Xiaomi14";
+const char *WIFI_PASSWORD = "12345678";
 
 // Same Wi-Fi UX as thesis-ui/hardware/esp32/esp32.ino — saved credentials, auto-reconnect.
 static WiFiManager wifiPortal;
