@@ -3315,6 +3315,11 @@ function syncManualEntryRangesToMushroom(speciesKey) {
     const hMin = Number(profile.hum_min ?? 80);
     const hMax = Number(profile.hum_max ?? 95);
 
+    const hintEl = document.getElementById('manual-range-allowed-hint');
+    if (hintEl) {
+        hintEl.innerHTML = `<i class="fas fa-shield-halved text-success me-1"></i>Allowed for <strong>${escapeHtml(profile.label || key)}</strong>: <strong>${tMin}–${tMax}°C</strong> &bull; <strong>${hMin}–${hMax}%</strong>`;
+    }
+
     ['overview', 'history'].forEach(scope => {
         const tempEl = document.getElementById(`manual-temp-${scope}`);
         const humEl  = document.getElementById(`manual-hum-${scope}`);
@@ -3323,10 +3328,10 @@ function syncManualEntryRangesToMushroom(speciesKey) {
         const hMinEl = document.getElementById(`manual-hmin-${scope}`);
         const hMaxEl = document.getElementById(`manual-hmax-${scope}`);
 
-        if (tMinEl) tMinEl.value = tMin;
-        if (tMaxEl) tMaxEl.value = tMax;
-        if (hMinEl) hMinEl.value = hMin;
-        if (hMaxEl) hMaxEl.value = hMax;
+        if (tMinEl) { tMinEl.value = tMin; tMinEl.min = String(tMin); tMinEl.max = String(tMax); }
+        if (tMaxEl) { tMaxEl.value = tMax; tMaxEl.min = String(tMin); tMaxEl.max = String(tMax); }
+        if (hMinEl) { hMinEl.value = hMin; hMinEl.min = String(hMin); hMinEl.max = String(hMax); }
+        if (hMaxEl) { hMaxEl.value = hMax; hMaxEl.min = String(hMin); hMaxEl.max = String(hMax); }
 
         if (tempEl) {
             tempEl.min = String(tMin);
@@ -3343,18 +3348,15 @@ function syncManualEntryRangesToMushroom(speciesKey) {
 window.syncManualEntryRangesToMushroom = syncManualEntryRangesToMushroom;
 
 async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, tMinInputId, tMaxInputId, hMinInputId, hMaxInputId, formEl, collapseId }) {
-    const tempVal = parseFloat(document.getElementById(tempInputId)?.value);
-    const humVal  = parseFloat(document.getElementById(humInputId)?.value);
+    const tempEl  = tempInputId ? document.getElementById(tempInputId) : null;
+    const humEl   = humInputId ? document.getElementById(humInputId) : null;
+    const isRangeOnly = !tempEl && !humEl;
+
     const boxId   = document.getElementById(boxInputId)?.value || 'box_a';
     const tMinRaw = tMinInputId ? (document.getElementById(tMinInputId)?.value ?? '').trim() : '';
     const tMaxRaw = tMaxInputId ? (document.getElementById(tMaxInputId)?.value ?? '').trim() : '';
     const hMinRaw = hMinInputId ? (document.getElementById(hMinInputId)?.value ?? '').trim() : '';
     const hMaxRaw = hMaxInputId ? (document.getElementById(hMaxInputId)?.value ?? '').trim() : '';
-
-    if (isNaN(tempVal) || isNaN(humVal)) {
-        showNotification('Please enter valid temperature and humidity values.', 'warning');
-        return;
-    }
 
     const selectedKey = document.getElementById('mushroom-type-select')?.value || 'oyster_white';
     const profile = MUSHROOM_CATALOG[selectedKey] || MUSHROOM_CATALOG.oyster_white || {
@@ -3364,10 +3366,78 @@ async function submitManualSensorForm({ tempInputId, humInputId, boxInputId, tMi
         hum_min: 80,
         hum_max: 95,
     };
-    const reqTMin = tMinRaw !== '' ? parseFloat(tMinRaw) : Number(profile.temp_min ?? 15);
-    const reqTMax = tMaxRaw !== '' ? parseFloat(tMaxRaw) : Number(profile.temp_max ?? 24);
-    const reqHMin = hMinRaw !== '' ? parseFloat(hMinRaw) : Number(profile.hum_min ?? 80);
-    const reqHMax = hMaxRaw !== '' ? parseFloat(hMaxRaw) : Number(profile.hum_max ?? 95);
+    const spTMin = Number(profile.temp_min ?? 15);
+    const spTMax = Number(profile.temp_max ?? 24);
+    const spHMin = Number(profile.hum_min ?? 80);
+    const spHMax = Number(profile.hum_max ?? 95);
+
+    if (isRangeOnly) {
+        const tMinVal = parseFloat(tMinRaw);
+        const tMaxVal = parseFloat(tMaxRaw);
+        const hMinVal = parseFloat(hMinRaw);
+        const hMaxVal = parseFloat(hMaxRaw);
+
+        if ([tMinVal, tMaxVal, hMinVal, hMaxVal].some(v => isNaN(v))) {
+            showNotification('Please fill in Min/Max Temperature and Min/Max Humidity.', 'warning');
+            return;
+        }
+        if (tMinVal > tMaxVal) {
+            showNotification('Min Temperature cannot be greater than Max Temperature.', 'warning');
+            return;
+        }
+        if (hMinVal > hMaxVal) {
+            showNotification('Min Humidity cannot be greater than Max Humidity.', 'warning');
+            return;
+        }
+        if (tMinVal < spTMin || tMaxVal > spTMax) {
+            showNotification(`Temperature range must stay within ${spTMin}°C – ${spTMax}°C for ${profile.label || 'the selected mushroom'}.`, 'warning');
+            return;
+        }
+        if (hMinVal < spHMin || hMaxVal > spHMax) {
+            showNotification(`Humidity range must stay within ${spHMin}% – ${spHMax}% for ${profile.label || 'the selected mushroom'}.`, 'warning');
+            return;
+        }
+
+        try {
+            const res = await fetch(`${API_BASE_URL}/system-settings`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken || document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'Accept': 'application/json',
+                },
+                body: JSON.stringify({
+                    temp_min_override: tMinVal,
+                    temp_max_override: tMaxVal,
+                    hum_min_override:  hMinVal,
+                    hum_max_override:  hMaxVal,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+                showNotification(data.message || 'Could not save climate range.', 'danger');
+                return;
+            }
+            await Promise.all([fetchGrowOverview(), loadSystemSettingsIntoForm()]);
+            showNotification(`Saved maintained range for ${profile.label}: ${tMinVal}–${tMaxVal}°C, ${hMinVal}–${hMaxVal}% RH.`, 'success');
+        } catch (err) {
+            console.error('Error saving manual climate range:', err);
+            showNotification('Network error saving climate range.', 'danger');
+        }
+        return;
+    }
+
+    const tempVal = parseFloat(tempEl?.value);
+    const humVal  = parseFloat(humEl?.value);
+    if (isNaN(tempVal) || isNaN(humVal)) {
+        showNotification('Please enter valid temperature and humidity values.', 'warning');
+        return;
+    }
+
+    const reqTMin = tMinRaw !== '' ? parseFloat(tMinRaw) : spTMin;
+    const reqTMax = tMaxRaw !== '' ? parseFloat(tMaxRaw) : spTMax;
+    const reqHMin = hMinRaw !== '' ? parseFloat(hMinRaw) : spHMin;
+    const reqHMax = hMaxRaw !== '' ? parseFloat(hMaxRaw) : spHMax;
 
     if (tempVal < reqTMin || tempVal > reqTMax) {
         showNotification(`Temperature must be between ${reqTMin}°C and ${reqTMax}°C for ${profile.label || 'the selected mushroom'}.`, 'warning');

@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=57">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=58">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -582,45 +582,35 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     <div class="p-3 rounded border border-secondary mb-3" id="overviewManualSensorCollapse" style="background: rgba(16, 185, 129, 0.05);">
                         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
                             <span class="small fw-semibold"><i class="fas fa-pen-to-square me-1 text-warning"></i>2. Manual Entry — Temperature &amp; Humidity</span>
-                            <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="fillManualSensorFromLive('overview')" title="Auto-fill current live sensor values">
-                                <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Sensor Reading
-                            </button>
+                            <span class="small text-muted" id="manual-range-allowed-hint" style="font-size:0.75rem;">Allowed range synced to selected mushroom</span>
                         </div>
                         <form id="overviewManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-3 col-6">
-                                <label for="manual-temp-overview" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
-                                <input type="number" id="manual-temp-overview" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
+                            <div class="col-md-2 col-6">
+                                <label for="manual-tmin-overview" class="form-label small mb-1"><i class="fas fa-thermometer-quarter text-danger me-1"></i>Min Temp (°C)</label>
+                                <input type="number" id="manual-tmin-overview" class="form-control form-control-sm" step="0.5" placeholder="Min °C" required>
                             </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hum-overview" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
-                                <input type="number" id="manual-hum-overview" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
+                            <div class="col-md-2 col-6">
+                                <label for="manual-tmax-overview" class="form-label small mb-1"><i class="fas fa-thermometer-full text-danger me-1"></i>Max Temp (°C)</label>
+                                <input type="number" id="manual-tmax-overview" class="form-control form-control-sm" step="0.5" placeholder="Max °C" required>
                             </div>
-                            <div class="col-md-3 col-6">
+                            <div class="col-md-2 col-6">
+                                <label for="manual-hmin-overview" class="form-label small mb-1"><i class="fas fa-droplet text-info me-1"></i>Min Humidity (%)</label>
+                                <input type="number" id="manual-hmin-overview" class="form-control form-control-sm" step="1" placeholder="Min %" required>
+                            </div>
+                            <div class="col-md-2 col-6">
+                                <label for="manual-hmax-overview" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Max Humidity (%)</label>
+                                <input type="number" id="manual-hmax-overview" class="form-control form-control-sm" step="1" placeholder="Max %" required>
+                            </div>
+                            <div class="col-md-2 col-6">
                                 <label for="manual-box-overview" class="form-label small mb-1">Greenhouse</label>
                                 <select id="manual-box-overview" class="form-select form-select-sm">
-                                    <option value="box_a">A (Greenhouse A)</option>
-                                    <option value="box_b">B (Greenhouse B)</option>
-                                    <option value="box_c">C (Greenhouse C)</option>
+                                    <option value="box_a">Greenhouse A</option>
+                                    <option value="box_b">Greenhouse B</option>
+                                    <option value="box_c">Greenhouse C</option>
                                 </select>
                             </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-tmin-overview" class="form-label small mb-1">Min Temp to Maintain (°C)</label>
-                                <input type="number" id="manual-tmin-overview" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 20.0">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-tmax-overview" class="form-label small mb-1">Max Temp to Maintain (°C)</label>
-                                <input type="number" id="manual-tmax-overview" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 26.0">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hmin-overview" class="form-label small mb-1">Min Humidity to Maintain (%)</label>
-                                <input type="number" id="manual-hmin-overview" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 80">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hmax-overview" class="form-label small mb-1">Max Humidity to Maintain (%)</label>
-                                <input type="number" id="manual-hmax-overview" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 95">
-                            </div>
-                            <div class="col-md-3 col-6 d-flex gap-1">
-                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Manual Entry</button>
+                            <div class="col-md-2 col-6 d-flex gap-1">
+                                <button type="submit" class="btn btn-sm btn-success w-100"><i class="fas fa-check me-1"></i> Save Range</button>
                             </div>
                         </form>
                     </div>
@@ -2287,14 +2277,14 @@ window.openContextualExport = function(reportType, format) {
     }
 };
 </script>
-<script src="<?php echo e($base); ?>/js/dashboard.js?v=57"></script>
+<script src="<?php echo e($base); ?>/js/dashboard.js?v=58"></script>
 <script>
 (function() {
-    // Purge any old Service Worker static caches (< v57) so updated JS/CSS is never blocked
+    // Purge any old Service Worker static caches (< v58) so updated JS/CSS is never blocked
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v57') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v58') {
                     caches.delete(name);
                 }
             });
