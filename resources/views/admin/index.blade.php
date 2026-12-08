@@ -485,7 +485,7 @@
                                         <td class="text-end">
                                             <form method="post" action="{{ route('admin.archive.restore', ['type' => 'account', 'id' => $aUser->id]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="fas fa-rotate-left me-1"></i>Restore</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Restore this item from Archive?')"><i class="fas fa-rotate-left me-1"></i>Restore</button>
                                             </form>
                                         </td>
                                     </tr>
@@ -513,7 +513,7 @@
                                         <td class="text-end">
                                             <form method="post" action="{{ route('admin.archive.restore', ['type' => 'harvest', 'id' => $aHarv->id]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="fas fa-rotate-left me-1"></i>Restore</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Restore this item from Archive?')"><i class="fas fa-rotate-left me-1"></i>Restore</button>
                                             </form>
                                         </td>
                                     </tr>
@@ -541,7 +541,7 @@
                                         <td class="text-end">
                                             <form method="post" action="{{ route('admin.archive.restore', ['type' => 'batch', 'id' => $aBatch->id]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="fas fa-rotate-left me-1"></i>Restore</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Restore this item from Archive?')"><i class="fas fa-rotate-left me-1"></i>Restore</button>
                                             </form>
                                         </td>
                                     </tr>
@@ -568,7 +568,7 @@
                                         <td class="text-end">
                                             <form method="post" action="{{ route('admin.archive.restore', ['type' => 'mushroom', 'id' => $aMush->id]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="fas fa-rotate-left me-1"></i>Restore</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Restore this item from Archive?')"><i class="fas fa-rotate-left me-1"></i>Restore</button>
                                             </form>
                                         </td>
                                     </tr>
@@ -595,7 +595,7 @@
                                         <td class="text-end">
                                             <form method="post" action="{{ route('admin.archive.restore', ['type' => 'snapshot', 'id' => $aSnap->id]) }}" class="d-inline">
                                                 @csrf
-                                                <button type="submit" class="btn btn-sm btn-outline-success"><i class="fas fa-rotate-left me-1"></i>Restore</button>
+                                                <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Restore this item from Archive?')"><i class="fas fa-rotate-left me-1"></i>Restore</button>
                                             </form>
                                         </td>
                                     </tr>

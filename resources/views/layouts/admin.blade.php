@@ -152,6 +152,29 @@
 </div>
 
 <script src="{{ $base }}/vendor/bootstrap/5.3.2/js/bootstrap.bundle.min.js"></script>
+
+{{-- Floating Pop-Up Toast Feedback for Archive / Restore / Admin Actions --}}
+@if (session('status') || $errors->any())
+<div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1090;">
+    <div id="adminFeedbackToast" class="toast align-items-center text-white border-0 shadow-lg {{ $errors->any() ? 'bg-danger' : 'bg-success' }}" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body fw-semibold">
+                <i class="fas {{ $errors->any() ? 'fa-circle-exclamation' : 'fa-circle-check' }} me-2"></i>
+                {{ $errors->any() ? $errors->first() : session('status') }}
+            </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var toastEl = document.getElementById('adminFeedbackToast');
+    if (toastEl && typeof bootstrap !== 'undefined' && bootstrap.Toast) {
+        new bootstrap.Toast(toastEl, { delay: 5000 }).show();
+    }
+});
+</script>
+@endif
 <script>
 (function(){
     var wrapper = document.getElementById('adminPageWrapper');
