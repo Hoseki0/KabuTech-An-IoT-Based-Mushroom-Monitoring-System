@@ -23,7 +23,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=58">
+    <link rel="stylesheet" href="<?php echo e($base); ?>/css/dashboard.css?v=59">
     <link rel="icon" type="image/png" sizes="192x192" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="apple-touch-icon" href="<?php echo e($base); ?>/images/icon-192.png">
     <link rel="manifest" href="<?php echo e($base); ?>/manifest.json">
@@ -553,10 +553,10 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
 
                         <div class="pt-2 border-top border-secondary border-opacity-25">
-                            <div class="small fw-semibold text-success mb-2"><i class="fas fa-folder-plus me-1"></i>Register New Fruiting Bag Batch (uses selected Mushroom Type above)</div>
+                            <div class="small fw-semibold text-success mb-2"><i class="fas fa-folder-plus me-1"></i>Register Fruiting Bag Batch</div>
                             <form id="overviewBatchForm" class="row g-2 align-items-end">
                                 <div class="col-md-5 col-sm-6">
-                                    <label for="overview-batch-name" class="form-label small mb-1">Fruiting Bag Group (Batch)</label>
+                                    <label for="overview-batch-name" class="form-label small mb-1">Batch Name</label>
                                     <input type="text" id="overview-batch-name" class="form-control form-control-sm" placeholder="e.g. Batch A1" required>
                                 </div>
                                 <div class="col-md-3 col-sm-6">
@@ -568,7 +568,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     </select>
                                 </div>
                                 <div class="col-md-2 col-sm-6">
-                                    <label for="overview-batch-bags" class="form-label small mb-1">Fruiting Bags (Max 5)</label>
+                                    <label for="overview-batch-bags" class="form-label small mb-1">Bags (Max 5)</label>
                                     <input type="number" id="overview-batch-bags" class="form-control form-control-sm" min="1" max="5" value="5" required>
                                 </div>
                                 <div class="col-md-2 col-sm-6 d-flex gap-1">
@@ -860,7 +860,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
                         <span class="fw-semibold"><i class="fas fa-database me-2 text-info"></i>Sensor Readings</span>
-                        <small class="text-muted d-block" id="history-subtitle">Automatic sensor readings &amp; manual inspection logs</small>
+                        <small class="text-muted d-none" id="history-subtitle"></small>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <!-- Contextual Export Placed Directly on the Sensor Data Log -->
@@ -1079,10 +1079,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         <div class="col-12 mb-4">
             <div class="card glass-card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                    <div>
-                        <span class="fw-semibold"><i class="fas fa-warehouse me-2 text-success"></i>Greenhouses (A, B &amp; C)</span>
-                        <small class="text-muted d-block">Select Greenhouse A, B, or C to check live sensors, growth phase, and harvest timeline</small>
-                    </div>
+                    <span class="fw-semibold"><i class="fas fa-warehouse me-2 text-success"></i>Greenhouses</span>
                     <div class="d-flex align-items-center gap-2">
                         <button type="button" class="btn btn-sm btn-outline-info" onclick="runLiveSensorCheck()">
                             <i class="fas fa-stethoscope me-1"></i>Check Sensors
@@ -1380,14 +1377,12 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold" id="reports-card-title"><i class="fas fa-file-export me-2 text-primary"></i>Reports</span>
-                    <span class="badge bg-success text-wrap">PDF, Excel &amp; CSV Ready</span>
                 </div>
                 <div class="card-body">
                     <div class="row g-4">
                         <div class="col-md-6">
                             <div class="p-3 border border-secondary rounded glass-card h-100">
-                                <h6 class="fw-bold mb-2"><i class="fas fa-thermometer-half me-2 text-info"></i>Sensor Readings Report</h6>
-                                <p class="small text-muted mb-3">Filter by date range, Greenhouse (A, B, C), and reading source.</p>
+                                <h6 class="fw-bold mb-3"><i class="fas fa-thermometer-half me-2 text-info"></i>Sensor Readings Report</h6>
                                 <form id="exportSensorDataForm" method="GET" action="<?php echo e($base); ?>/api/export/sensor-data" target="_blank">
                                     <div class="row g-2 mb-3">
                                         <div class="col-6">
@@ -1432,8 +1427,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         </div>
                         <div class="col-md-6">
                             <div class="p-3 border border-secondary rounded glass-card h-100">
-                                <h6 class="fw-bold mb-2"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest Yield Report</h6>
-                                <p class="small text-muted mb-3">Filter by date range, greenhouse, mushroom variety, farmer, or flush #.</p>
+                                <h6 class="fw-bold mb-3"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest Yield Report</h6>
                                 <form id="exportHarvestLogsForm" method="GET" action="<?php echo e($base); ?>/api/export/harvest-logs" target="_blank">
                                     <div class="row g-2 mb-3">
                                         <div class="col-6">
@@ -1494,7 +1488,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                             <input type="number" step="1" name="hum_max" id="rep-harv-hmax" class="form-control form-control-sm" placeholder="Any" oninput="renderLiveReportPreview()">
                                         </div>
                                         <div class="col-12">
-                                            <label class="form-label small d-block mb-1">Columns to Display &amp; Export (Select what you want to see)</label>
+                                            <label class="form-label small d-block mb-1">Columns</label>
                                             <div class="d-flex flex-wrap gap-2" id="report-columns-selector">
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="date" checked onchange="renderLiveReportPreview()"> Date</label>
                                                 <label class="form-check form-check-inline small m-0"><input class="form-check-input rep-col-toggle" type="checkbox" value="batch" checked onchange="renderLiveReportPreview()"> Batch</label>
@@ -1569,7 +1563,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     </div>
                 </div>
                 <div class="card-body">
-                    <p class="small text-muted mb-2">Correlates mushroom harvest weight (g) against average ambient temperature and humidity during the 7 days prior to harvest.</p>
                     <div class="p-2 filter-toolbar-box mb-3">
                         <div class="row g-2 align-items-end">
                             <div class="col-sm-6 col-md-3">
@@ -1718,11 +1711,10 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         <div class="col-lg-6">
             <div class="card glass-card h-100">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span class="fw-semibold"><i class="fas fa-temperature-half me-2 text-danger"></i>Temperature &amp; Humidity Range Settings</span>
+                    <span class="fw-semibold"><i class="fas fa-temperature-half me-2 text-danger"></i>Temperature &amp; Humidity Range</span>
                     <span class="badge bg-info text-dark" id="settings-range-badge">Auto Variety Default</span>
                 </div>
                 <div class="card-body">
-                    <p class="small text-muted mb-3">Configure custom minimum and maximum Temperature (°C) and Humidity (% RH) thresholds for chamber monitoring and automatic control.</p>
                     <form id="climateRangeSettingsForm" class="row g-3">
                         <div class="col-6">
                             <label for="settings-temp-min" class="form-label small">Min Temperature (°C)</label>
@@ -1758,7 +1750,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         <div class="col-lg-6">
             <div class="card glass-card h-100">
                 <div class="card-header">
-                    <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>Customizable System Theme &amp; Logo</span>
+                    <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>Theme &amp; Logo</span>
                 </div>
                 <div class="card-body">
                     <form id="themeLogoSettingsForm" enctype="multipart/form-data" class="row g-3">
@@ -1778,25 +1770,22 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label for="settings-custom-hex" class="form-label small">Custom Accent Color (Optional)</label>
+                            <label for="settings-custom-hex" class="form-label small">Custom Color</label>
                             <input type="text" id="settings-custom-hex" name="theme_custom_hex" class="form-control form-control-sm" value="<?php echo e($branding['theme_custom_hex']); ?>" placeholder="#10b981">
                         </div>
                         <?php if ($isUserAdmin): ?>
                         <div class="col-md-6">
-                            <label for="settings-brand-name" class="form-label small">Farm / System Title</label>
+                            <label for="settings-brand-name" class="form-label small">Brand Name</label>
                             <input type="text" id="settings-brand-name" name="brand_name" class="form-control form-control-sm" value="<?php echo e($brandName); ?>">
                         </div>
                         <div class="col-12">
-                            <label for="settings-logo-file" class="form-label small">System Logo Image (JPG, PNG, WebP, SVG)</label>
+                            <label for="settings-logo-file" class="form-label small">System Logo</label>
                             <input type="file" id="settings-logo-file" name="logo_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.svg">
                         </div>
                         <?php endif; ?>
                         <div class="col-12 d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center gap-2">
-                                <img src="<?php echo e($logoUrl); ?>" id="settings-logo-preview" alt="Logo" width="38" height="38" class="rounded border border-secondary" style="object-fit: cover;">
-                                <small class="text-muted">Applies across the system</small>
-                            </div>
-                            <button type="submit" class="btn btn-sm btn-primary px-3"><i class="fas fa-check me-1"></i>Apply Theme &amp; Logo</button>
+                            <img src="<?php echo e($logoUrl); ?>" id="settings-logo-preview" alt="Logo" width="38" height="38" class="rounded border border-secondary" style="object-fit: cover;">
+                            <button type="submit" class="btn btn-sm btn-primary px-3"><i class="fas fa-check me-1"></i>Apply</button>
                         </div>
                     </form>
                 </div>

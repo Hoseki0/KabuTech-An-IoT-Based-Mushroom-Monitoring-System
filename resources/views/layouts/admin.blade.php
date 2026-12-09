@@ -12,7 +12,7 @@
     <title>@yield('title', 'Admin Panel') — {{ $branding['brand_name'] }}</title>
     <link href="{{ $base }}/vendor/bootstrap/5.3.2/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="{{ $base }}/vendor/fontawesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ $base }}/css/dashboard.css?v=49">
+    <link rel="stylesheet" href="{{ $base }}/css/dashboard.css?v=59">
     <style>
         :root, html[data-theme="light"], html[data-theme="dark"] {
             --color-primary: {{ $branding['primary_hex'] }};
@@ -21,6 +21,11 @@
             --color-primary-glow: rgba({{ $branding['primary_rgb'] }}, 0.35);
             --color-accent: {{ $branding['accent_hex'] }};
             --accent: {{ $branding['primary_hex'] }};
+        }
+        #adminPageWrapper { min-height: calc(100vh - 64px); }
+        #adminSidebar { bottom: 0; }
+        @media (min-width: 992px) {
+            #adminSidebar.collapsed .sidebar-badge { display: none; }
         }
         .badge-verified   { background: #dcfce7; color:#15803d; border:1px solid #bbf7d0; }
         .badge-pending    { background: #fef9c3; color:#a16207; border:1px solid #fde047; }
@@ -50,15 +55,11 @@
             <span class="header-brand-name">{{ $branding['brand_name'] }} <span class="badge bg-success ms-1" style="font-size: 0.68rem;">Admin</span></span>
         </div>
         <div class="header-actions">
-            <span class="d-none d-md-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill border border-success border-opacity-25 bg-success bg-opacity-10 small fw-semibold">
-                <i class="fas fa-user-shield text-success"></i>
-                <span>Welcome, {{ $activeAdmin?->name ?? 'Admin' }}</span>
-            </span>
             <button class="header-icon-btn theme-toggle-btn" type="button" id="adminThemeToggleBtn" title="Toggle Light / Dark Mode">
                 <i class="fas fa-sun" id="adminThemeIcon"></i>
             </button>
             <a href="{{ route('dashboard') }}" class="btn btn-sm btn-outline-success py-1 px-3">
-                <i class="fas fa-gauge-high me-1"></i>Chamber Dashboard
+                <i class="fas fa-gauge-high me-1"></i>Dashboard
             </a>
             <form method="post" action="{{ route('logout') }}" class="d-inline">
                 @csrf
@@ -79,9 +80,9 @@
             <div class="sidebar-section-title">Farm Monitor</div>
             <ul class="sidebar-menu">
                 <li>
-                    <a href="{{ route('dashboard') }}" class="sidebar-link">
+                    <a href="{{ route('dashboard') }}" class="sidebar-link" title="Dashboard">
                         <span class="sidebar-icon"><i class="fas fa-gauge-high"></i></span>
-                        <span class="sidebar-label">Live Chamber</span>
+                        <span class="sidebar-label">Dashboard</span>
                     </a>
                 </li>
             </ul>
@@ -89,40 +90,40 @@
             <div class="sidebar-section-title">Admin Panel</div>
             <ul class="sidebar-menu">
                 <li>
-                    <a href="{{ route('admin.index') }}#admin-accounts" class="sidebar-link {{ request()->routeIs('admin.index') ? 'active' : '' }}" data-admin-nav="#admin-accounts">
-                        <span class="sidebar-icon"><i class="fas fa-user-shield"></i></span>
-                        <span class="sidebar-label">Admin</span>
+                    <a href="{{ route('admin.index') }}#admin-accounts" class="sidebar-link {{ request()->routeIs('admin.index') ? 'active' : '' }}" data-admin-nav="#admin-accounts" title="User Management">
+                        <span class="sidebar-icon"><i class="fas fa-users"></i></span>
+                        <span class="sidebar-label">User Management</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.index') }}#admin-mushrooms" class="sidebar-link" data-admin-nav="#admin-mushrooms">
+                    <a href="{{ route('admin.index') }}#admin-mushrooms" class="sidebar-link" data-admin-nav="#admin-mushrooms" title="Mushroom Types">
                         <span class="sidebar-icon"><i class="fas fa-seedling"></i></span>
                         <span class="sidebar-label">Mushroom Types</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.index') }}#admin-inventory" class="sidebar-link" data-admin-nav="#admin-inventory">
+                    <a href="{{ route('admin.index') }}#admin-inventory" class="sidebar-link" data-admin-nav="#admin-inventory" title="Harvested Inventory">
                         <span class="sidebar-icon"><i class="fas fa-basket-shopping"></i></span>
                         <span class="sidebar-label">Harvested Inventory</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.index') }}#admin-branding" class="sidebar-link" data-admin-nav="#admin-branding">
+                    <a href="{{ route('admin.index') }}#admin-branding" class="sidebar-link" data-admin-nav="#admin-branding" title="Theme &amp; Logo">
                         <span class="sidebar-icon"><i class="fas fa-palette"></i></span>
                         <span class="sidebar-label">Theme &amp; Logo</span>
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.index') }}#admin-archive" class="sidebar-link" data-admin-nav="#admin-archive">
+                    <a href="{{ route('admin.index') }}#admin-archive" class="sidebar-link" data-admin-nav="#admin-archive" title="Archive Panel">
                         <span class="sidebar-icon"><i class="fas fa-box-archive"></i></span>
                         <span class="sidebar-label">Archive Panel</span>
                         @if (!empty($archivedTotalCount))
-                            <span class="badge bg-warning text-dark ms-auto" style="font-size:0.68rem;">{{ $archivedTotalCount }}</span>
+                            <span class="badge bg-warning text-dark ms-auto sidebar-badge" style="font-size:0.68rem;">{{ $archivedTotalCount }}</span>
                         @endif
                     </a>
                 </li>
                 <li>
-                    <a href="{{ route('admin.retention.index') }}" class="sidebar-link {{ request()->routeIs('admin.retention.*') ? 'active' : '' }}">
+                    <a href="{{ route('admin.retention.index') }}" class="sidebar-link {{ request()->routeIs('admin.retention.*') ? 'active' : '' }}" title="Data Retention">
                         <span class="sidebar-icon"><i class="fas fa-database"></i></span>
                         <span class="sidebar-label">Data Retention</span>
                     </a>
@@ -178,22 +179,51 @@ document.addEventListener('DOMContentLoaded', function() {
 <script>
 (function(){
     var wrapper = document.getElementById('adminPageWrapper');
+    var sidebar = document.getElementById('adminSidebar');
     var toggleBtn = document.getElementById('adminSidebarToggleBtn');
     var backdrop = document.getElementById('adminSidebarBackdrop');
-    if (toggleBtn && wrapper) {
+    var COLLAPSE_KEY = 'kabutech-admin-sidebar-collapsed';
+
+    function closeMobileSidebar() {
+        if (sidebar) sidebar.classList.remove('mobile-open');
+        if (backdrop) backdrop.classList.remove('show');
+    }
+
+    function applyDesktopCollapsed(collapsed) {
+        if (!sidebar || !wrapper) return;
+        sidebar.classList.toggle('collapsed', collapsed);
+        wrapper.classList.toggle('sidebar-collapsed', collapsed);
+    }
+
+    try {
+        if (window.innerWidth > 991.98 && localStorage.getItem(COLLAPSE_KEY) === '1') {
+            applyDesktopCollapsed(true);
+        }
+    } catch (e) {}
+
+    if (toggleBtn && sidebar && wrapper) {
         toggleBtn.addEventListener('click', function(){
             if (window.innerWidth <= 991.98) {
-                wrapper.classList.toggle('sidebar-mobile-open');
+                var isOpen = sidebar.classList.toggle('mobile-open');
+                if (backdrop) backdrop.classList.toggle('show', isOpen);
             } else {
-                wrapper.classList.toggle('sidebar-collapsed');
+                var nextCollapsed = !sidebar.classList.contains('collapsed');
+                applyDesktopCollapsed(nextCollapsed);
+                try { localStorage.setItem(COLLAPSE_KEY, nextCollapsed ? '1' : '0'); } catch (e) {}
             }
         });
     }
-    if (backdrop && wrapper) {
-        backdrop.addEventListener('click', function(){
-            wrapper.classList.remove('sidebar-mobile-open');
-        });
+    if (backdrop) {
+        backdrop.addEventListener('click', closeMobileSidebar);
     }
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') closeMobileSidebar();
+    });
+    window.addEventListener('resize', function() {
+        if (window.innerWidth > 991.98) {
+            closeMobileSidebar();
+        }
+    });
 
     var themeBtn = document.getElementById('adminThemeToggleBtn');
     var themeIcon = document.getElementById('adminThemeIcon');
@@ -213,11 +243,27 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    document.querySelectorAll('[data-admin-nav]').forEach(function(link) {
+    var navLinks = Array.prototype.slice.call(document.querySelectorAll('#adminSidebar [data-admin-nav]'));
+    function setActiveByHash(hash) {
+        if (!hash || !navLinks.length) return;
+        var matched = navLinks.find(function(l) { return l.getAttribute('data-admin-nav') === hash; });
+        if (matched) {
+            document.querySelectorAll('#adminSidebar .sidebar-link').forEach(function(l){ l.classList.remove('active'); });
+            matched.classList.add('active');
+        }
+    }
+    if (window.location.hash) {
+        setActiveByHash(window.location.hash);
+    }
+    window.addEventListener('hashchange', function() {
+        setActiveByHash(window.location.hash);
+    });
+
+    navLinks.forEach(function(link) {
         link.addEventListener('click', function() {
             document.querySelectorAll('#adminSidebar .sidebar-link').forEach(function(l){ l.classList.remove('active'); });
             link.classList.add('active');
-            if (wrapper) wrapper.classList.remove('sidebar-mobile-open');
+            closeMobileSidebar();
         });
     });
 })();

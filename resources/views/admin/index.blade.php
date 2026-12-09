@@ -10,31 +10,18 @@
 
     {{-- ── ADMIN PANEL WELCOME HEADER ── --}}
     <div class="card glass-card mb-4 border-success border-opacity-25" id="admin-welcome-header">
-        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3 py-3 px-4">
-            <div class="d-flex align-items-center gap-3">
-                <div class="rounded-circle d-flex align-items-center justify-content-center bg-success bg-opacity-15 border border-success border-opacity-25" style="width:48px;height:48px;flex-shrink:0;">
-                    <i class="fas fa-user-shield text-success fs-5"></i>
-                </div>
-                <div>
-                    <h4 class="mb-0 fw-bold">Welcome, {{ $adminDisplayName }}!</h4>
-                    <p class="small text-muted mb-0">KabuTech Admin Panel &mdash; Manage accounts, mushroom varieties, harvested inventory, and system branding.</p>
-                </div>
+        <div class="card-body d-flex align-items-center gap-3 py-3 px-4">
+            <div class="rounded-circle d-flex align-items-center justify-content-center bg-success bg-opacity-15 border border-success border-opacity-25" style="width:44px;height:44px;flex-shrink:0;">
+                <i class="fas fa-user-shield text-success fs-5"></i>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25 px-3 py-2">
-                    <i class="fas fa-shield-halved me-1"></i>Admin Access
-                </span>
-            </div>
+            <h4 class="mb-0 fw-bold">Welcome, {{ $adminDisplayName }}!</h4>
         </div>
     </div>
 
-    {{-- ── 1. ADMIN & ACCOUNT MANAGEMENT ── --}}
+    {{-- ── 1. USER MANAGEMENT ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-accounts">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <span class="fw-semibold"><i class="fas fa-user-shield me-2 text-success"></i>Admin</span>
-                <small class="text-muted ms-2">({{ $admins->count() + $users->total() }} active accounts — User Management Actions)</small>
-            </div>
+            <span class="fw-semibold"><i class="fas fa-users me-2 text-success"></i>User Management</span>
             <button type="button" class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#createAccountCollapse" aria-expanded="false">
                 <i class="fas fa-user-plus me-1"></i>Create Account
             </button>
@@ -43,26 +30,25 @@
         {{-- Admin-Only Account Creation Form --}}
         <div class="collapse border-bottom border-secondary" id="createAccountCollapse">
             <div class="card-body">
-                <div class="small fw-semibold text-success mb-2"><i class="fas fa-key me-1"></i>Create New Admin or Farmer Account</div>
                 <form method="post" action="{{ route('admin.users.store') }}" class="row g-2 align-items-end">
                     @csrf
                     <div class="col-md-3 col-sm-6">
-                        <label class="form-label small mb-1">Full Name</label>
-                        <input type="text" name="name" class="form-control form-control-sm" placeholder="e.g. Juan Dela Cruz" required>
+                        <label class="form-label small mb-1">Name</label>
+                        <input type="text" name="name" class="form-control form-control-sm" placeholder="Full name" required>
                     </div>
                     <div class="col-md-3 col-sm-6">
-                        <label class="form-label small mb-1">Email Address</label>
-                        <input type="email" name="email" class="form-control form-control-sm" placeholder="farmer@kabutech.local" required>
+                        <label class="form-label small mb-1">Email</label>
+                        <input type="email" name="email" class="form-control form-control-sm" placeholder="name@kabutech.local" required>
                     </div>
                     <div class="col-md-2 col-sm-6">
-                        <label class="form-label small mb-1">Account Role</label>
+                        <label class="form-label small mb-1">Role</label>
                         <select name="role" class="form-select form-select-sm" required>
                             <option value="admin">Admin</option>
                             <option value="farmer" selected>Farmer</option>
                         </select>
                     </div>
                     <div class="col-md-3 col-sm-6">
-                        <label class="form-label small mb-1">Initial Password</label>
+                        <label class="form-label small mb-1">Password</label>
                         <input type="password" name="password" class="form-control form-control-sm" minlength="6" placeholder="Min. 6 characters" required>
                     </div>
                     <div class="col-md-1 col-12">
@@ -82,7 +68,7 @@
                             <th>Email</th>
                             <th>Role</th>
                             <th>Status</th>
-                            <th class="text-end">Management Actions</th>
+                            <th class="text-end">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -92,9 +78,9 @@
                                 <td class="text-muted small">A-{{ $adm->id }}</td>
                                 <td class="fw-semibold">{{ $adm->name }}</td>
                                 <td class="small text-muted">{{ $adm->email }}</td>
-                                <td><span class="badge bg-success"><i class="fas fa-crown me-1"></i>Primary Admin</span></td>
+                                <td><span class="badge bg-success"><i class="fas fa-crown me-1"></i>Admin</span></td>
                                 <td><span class="badge badge-verified rounded-pill px-3 py-1"><i class="fas fa-circle-check me-1"></i>Active</span></td>
-                                <td class="text-end"><small class="text-muted">Protected Root Admin</small></td>
+                                <td class="text-end"><small class="text-muted">Primary</small></td>
                             </tr>
                         @endforeach
 
@@ -165,7 +151,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="text-center text-muted py-3">No additional accounts created yet. Click "Create Account" above to add an Admin or Farmer.</td>
+                                <td colspan="6" class="text-center text-muted py-3">No accounts found.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -179,15 +165,12 @@
         @endif
     </div>
 
-    {{-- ── 2. MUSHROOM SELECTION & VARIETIES MODULE ── --}}
+    {{-- ── 2. MUSHROOM TYPES ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-mushrooms">
         <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <span class="fw-semibold"><i class="fas fa-seedling me-2 text-success"></i>Mushroom Varieties &amp; Climate Targets</span>
-                <small class="text-muted ms-2">({{ count($speciesCatalog) }} active varieties)</small>
-            </div>
+            <span class="fw-semibold"><i class="fas fa-seedling me-2 text-success"></i>Mushroom Types</span>
             <button type="button" class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#addMushroomTypeCollapse" aria-expanded="false">
-                <i class="fas fa-plus me-1"></i>Add New Mushroom Type
+                <i class="fas fa-plus me-1"></i>Add Type
             </button>
         </div>
 
@@ -196,23 +179,23 @@
                 <form method="post" action="{{ route('admin.mushrooms.store') }}" class="row g-2 align-items-end">
                     @csrf
                     <div class="col-md-3 col-sm-6">
-                        <label class="form-label small mb-1">Mushroom Variety Name</label>
-                        <input type="text" name="label" class="form-control form-control-sm" placeholder="e.g. Pink Oyster Mushroom" required>
+                        <label class="form-label small mb-1">Variety Name</label>
+                        <input type="text" name="label" class="form-control form-control-sm" placeholder="e.g. Pink Oyster" required>
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small mb-1">Fruiting Temp Min (°C)</label>
+                        <label class="form-label small mb-1">Min Temp (°C)</label>
                         <input type="number" step="0.5" name="temp_min" class="form-control form-control-sm" value="22" required>
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small mb-1">Fruiting Temp Max (°C)</label>
+                        <label class="form-label small mb-1">Max Temp (°C)</label>
                         <input type="number" step="0.5" name="temp_max" class="form-control form-control-sm" value="28" required>
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small mb-1">Humidity Min (%)</label>
+                        <label class="form-label small mb-1">Min Humidity (%)</label>
                         <input type="number" step="1" name="hum_min" class="form-control form-control-sm" value="80" required>
                     </div>
                     <div class="col-md-2 col-6">
-                        <label class="form-label small mb-1">Humidity Max (%)</label>
+                        <label class="form-label small mb-1">Max Humidity (%)</label>
                         <input type="number" step="1" name="hum_max" class="form-control form-control-sm" value="95" required>
                     </div>
                     <div class="col-md-1 col-12">
@@ -227,11 +210,10 @@
                 <table class="table table-hover mb-0 align-middle">
                     <thead>
                         <tr>
-                            <th>Mushroom Variety</th>
-                            <th>Code</th>
-                            <th>Fruiting Temp Range</th>
-                            <th>Fruiting Humidity Range</th>
-                            <th>Harvest Window</th>
+                            <th>Variety</th>
+                            <th>Temp Range</th>
+                            <th>Humidity Range</th>
+                            <th>Harvest Days</th>
                             <th class="text-end">Action</th>
                         </tr>
                     </thead>
@@ -239,13 +221,12 @@
                         @foreach ($mushroomTypes as $mt)
                             <tr>
                                 <td class="fw-semibold">{{ $mt->label }}</td>
-                                <td><code>{{ $mt->key }}</code></td>
                                 <td>{{ number_format($mt->temp_min, 1) }} – {{ number_format($mt->temp_max, 1) }} °C</td>
-                                <td>{{ number_format($mt->hum_min, 0) }} – {{ number_format($mt->hum_max, 0) }} % RH</td>
+                                <td>{{ number_format($mt->hum_min, 0) }} – {{ number_format($mt->hum_max, 0) }} %</td>
                                 <td>{{ $mt->harvest_days_min }} – {{ $mt->harvest_days_max }} days</td>
                                 <td class="text-end">
                                     @if ($mt->is_system)
-                                        <span class="badge bg-secondary">Default Variety</span>
+                                        <span class="badge bg-secondary">Default</span>
                                     @else
                                         <form method="post" action="{{ route('admin.mushrooms.archive', $mt->id) }}" class="d-inline">
                                             @csrf
@@ -264,33 +245,30 @@
         </div>
     </div>
 
-    {{-- ── 3. HARVESTED MUSHROOM INVENTORY (WITH FARMER NAME, GREENHOUSE A/B/C, VIEW & ARCHIVE) ── --}}
+    {{-- ── 3. HARVESTED INVENTORY ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-inventory">
-        <div class="card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-            <div>
-                <span class="fw-semibold"><i class="fas fa-basket-shopping me-2 text-success"></i>Harvested Mushroom Inventory</span>
-                <small class="text-muted ms-2">({{ $inventorySummary['count'] ?? 0 }} records — {{ $inventorySummary['total_kg'] ?? 0 }} kg total)</small>
-            </div>
+        <div class="card-header">
+            <span class="fw-semibold"><i class="fas fa-basket-shopping me-2 text-success"></i>Harvested Inventory</span>
         </div>
 
         <div class="card-body border-bottom border-secondary py-2">
             <div class="row g-2 text-center">
                 <div class="col-md-4 col-6">
                     <div class="p-2 rounded border border-secondary">
-                        <div class="small text-muted">White Oyster Harvested</div>
-                        <div class="fw-bold text-success">{{ $inventorySummary['white_kg'] ?? 0 }} kg <small class="text-muted">({{ $inventorySummary['white_grams'] ?? 0 }} g)</small></div>
+                        <div class="small text-muted">White Oyster</div>
+                        <div class="fw-bold text-success">{{ $inventorySummary['white_kg'] ?? 0 }} kg</div>
                     </div>
                 </div>
                 <div class="col-md-4 col-6">
                     <div class="p-2 rounded border border-secondary">
-                        <div class="small text-muted">Brown Oyster Harvested</div>
-                        <div class="fw-bold text-warning">{{ $inventorySummary['brown_kg'] ?? 0 }} kg <small class="text-muted">({{ $inventorySummary['brown_grams'] ?? 0 }} g)</small></div>
+                        <div class="small text-muted">Brown Oyster</div>
+                        <div class="fw-bold text-warning">{{ $inventorySummary['brown_kg'] ?? 0 }} kg</div>
                     </div>
                 </div>
                 <div class="col-md-4 col-12">
                     <div class="p-2 rounded border border-secondary">
-                        <div class="small text-muted">Total Harvested Stock</div>
-                        <div class="fw-bold">{{ $inventorySummary['total_kg'] ?? 0 }} kg <small class="text-muted">({{ $inventorySummary['total_grams'] ?? 0 }} g)</small></div>
+                        <div class="small text-muted">Total Stock</div>
+                        <div class="fw-bold">{{ $inventorySummary['total_kg'] ?? 0 }} kg</div>
                     </div>
                 </div>
             </div>
@@ -301,14 +279,14 @@
                 <table class="table table-hover mb-0 align-middle">
                     <thead>
                         <tr>
-                            <th>Mushroom Variety</th>
-                            <th>Batch / Fruiting Bags</th>
+                            <th>Variety</th>
+                            <th>Batch</th>
                             <th>Greenhouse</th>
-                            <th>Harvested By (Farmer)</th>
+                            <th>Farmer</th>
                             <th>Flush</th>
-                            <th>Fresh Weight</th>
-                            <th>Quality Grade</th>
-                            <th>Harvest Date</th>
+                            <th>Weight</th>
+                            <th>Grade</th>
+                            <th>Date</th>
                             <th class="text-end">Action</th>
                         </tr>
                     </thead>
@@ -333,7 +311,7 @@
                                 <td><span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">{{ $ghCode }}</span></td>
                                 <td><i class="fas fa-user-tag me-1 text-info"></i><span class="fw-semibold">{{ $farmerDisplay }}</span></td>
                                 <td>Flush #{{ $item->flush_number }}</td>
-                                <td class="fw-semibold">{{ number_format((float) $item->weight_grams, 1) }} g <small class="text-muted">({{ number_format((float) $item->weight_grams / 1000, 2) }} kg)</small></td>
+                                <td class="fw-semibold">{{ number_format((float) $item->weight_grams, 1) }} g</td>
                                 <td>
                                     <form method="post" action="{{ route('admin.inventory.grade', $item->id) }}" class="d-inline-flex align-items-center gap-1">
                                         @csrf
@@ -387,20 +365,20 @@
         </div>
     </div>
 
-    {{-- ── 4. CUSTOMIZABLE SYSTEM THEME & LOGO ── --}}
+    {{-- ── 4. THEME & LOGO ── --}}
     <div class="card glass-card mb-4 admin-section" id="admin-branding">
         <div class="card-header">
-            <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>System Theme &amp; Logo</span>
+            <span class="fw-semibold"><i class="fas fa-palette me-2 text-primary"></i>Theme &amp; Logo</span>
         </div>
         <div class="card-body">
             <form method="post" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data" class="row g-3">
                 @csrf
                 <div class="col-md-4">
-                    <label class="form-label small">System / Farm Brand Name</label>
+                    <label class="form-label small">Brand Name</label>
                     <input type="text" name="brand_name" class="form-control form-control-sm" value="{{ $branding['brand_name'] }}" required>
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small">Color Theme Preset</label>
+                    <label class="form-label small">Color Theme</label>
                     <select name="theme_preset" class="form-select form-select-sm">
                         @foreach ($branding['presets'] as $pKey => $pInfo)
                             <option value="{{ $pKey }}" {{ $branding['theme_preset'] === $pKey ? 'selected' : '' }}>{{ $pInfo['label'] }}</option>
@@ -408,11 +386,11 @@
                     </select>
                 </div>
                 <div class="col-md-2">
-                    <label class="form-label small">Custom Color (Optional)</label>
+                    <label class="form-label small">Custom Color</label>
                     <input type="text" name="theme_custom_hex" class="form-control form-control-sm" value="{{ $branding['theme_custom_hex'] }}" placeholder="#10b981">
                 </div>
                 <div class="col-md-3">
-                    <label class="form-label small">Default Display Mode</label>
+                    <label class="form-label small">Display Mode</label>
                     <select name="default_theme_mode" class="form-select form-select-sm">
                         <option value="dark" {{ $branding['default_theme_mode'] === 'dark' ? 'selected' : '' }}>Dark Mode</option>
                         <option value="light" {{ $branding['default_theme_mode'] === 'light' ? 'selected' : '' }}>Light Mode</option>
@@ -420,35 +398,27 @@
                 </div>
 
                 <div class="col-md-6">
-                    <label class="form-label small">Upload Custom System Logo (JPG, PNG, WebP, SVG — max 2MB)</label>
+                    <label class="form-label small">System Logo</label>
                     <input type="file" name="logo_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.svg">
                     @if ($branding['has_custom_logo'])
                         <div class="form-check mt-1">
                             <input class="form-check-input" type="checkbox" name="reset_logo" value="1" id="resetLogoCheck">
-                            <label class="form-check-label small text-muted" for="resetLogoCheck">Reset to default farm logo</label>
+                            <label class="form-check-label small text-muted" for="resetLogoCheck">Reset to default logo</label>
                         </div>
                     @endif
                 </div>
-                <div class="col-md-6 d-flex align-items-center gap-3">
-                    <img src="{{ $branding['logo_url'] }}" alt="Current Logo" width="52" height="52" class="rounded border border-secondary" style="object-fit: cover;">
-                    <div class="small text-muted">Active logo &amp; theme color apply across Dashboard, Login, and Admin pages.</div>
-                </div>
-
-                <div class="col-12 d-flex justify-content-end align-items-center flex-wrap gap-2">
-                    <button type="submit" class="btn btn-sm btn-success px-4"><i class="fas fa-save me-1"></i>Save Theme &amp; Logo</button>
+                <div class="col-md-6 d-flex align-items-center justify-content-between gap-3">
+                    <img src="{{ $branding['logo_url'] }}" alt="Current Logo" width="48" height="48" class="rounded border border-secondary" style="object-fit: cover;">
+                    <button type="submit" class="btn btn-sm btn-success px-4"><i class="fas fa-save me-1"></i>Save</button>
                 </div>
             </form>
         </div>
     </div>
 
-    {{-- ── 5. DEDICATED ARCHIVE PANEL ── --}}
+    {{-- ── 5. ARCHIVE PANEL ── --}}
     <div class="card glass-card mb-5 admin-section" id="admin-archive">
-        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-            <div>
-                <span class="fw-semibold"><i class="fas fa-box-archive me-2 text-warning"></i>Archive Panel</span>
-                <small class="text-muted ms-2">View and restore archived accounts, harvests, batches, mushroom varieties, greenhouses, and snapshots</small>
-            </div>
-            <span class="badge bg-warning text-dark">{{ $archivedTotalCount }} Archived</span>
+        <div class="card-header">
+            <span class="fw-semibold"><i class="fas fa-box-archive me-2 text-warning"></i>Archive Panel</span>
         </div>
         <div class="card-body">
             <ul class="nav nav-pills nav-fill gap-1 mb-3" id="archiveTabs" role="tablist">
@@ -681,17 +651,17 @@
                 </div>
                 <div class="modal-body">
                     <div class="list-group list-group-flush small">
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fruiting Bag Group (Batch):</span><strong id="avh-batch">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Mushroom Variety:</span><strong id="avh-species">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Batch:</span><strong id="avh-batch">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Variety:</span><strong id="avh-species">—</strong></div>
                         <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Greenhouse:</span><strong class="text-success" id="avh-greenhouse">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvested By (Farmer):</span><strong class="text-info" id="avh-farmer">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush #:</span><strong id="avh-flush">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Fresh Harvest Weight:</span><strong class="text-success" id="avh-weight">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Yield (%):</span><strong id="avh-be">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Recorded Climate:</span><strong id="avh-climate">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Quality Grade:</span><strong id="avh-quality">—</strong></div>
-                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Harvest Date:</span><strong id="avh-date">—</strong></div>
-                        <div class="list-group-item bg-transparent"><span class="text-muted d-block mb-1">Grower Notes:</span><div id="avh-notes">—</div></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Farmer:</span><strong class="text-info" id="avh-farmer">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Flush:</span><strong id="avh-flush">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Weight:</span><strong class="text-success" id="avh-weight">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Yield:</span><strong id="avh-be">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Climate:</span><strong id="avh-climate">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Grade:</span><strong id="avh-quality">—</strong></div>
+                        <div class="list-group-item bg-transparent d-flex justify-content-between"><span class="text-muted">Date:</span><strong id="avh-date">—</strong></div>
+                        <div class="list-group-item bg-transparent"><span class="text-muted d-block mb-1">Notes:</span><div id="avh-notes">—</div></div>
                     </div>
                 </div>
                 <div class="modal-footer border-top border-secondary">
