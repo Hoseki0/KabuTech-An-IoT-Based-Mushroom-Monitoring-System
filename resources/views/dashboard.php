@@ -863,12 +863,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         <small class="text-muted d-none" id="history-subtitle"></small>
                     </div>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <!-- Contextual Export Placed Directly on the Sensor Data Log -->
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Export Sensor Data">
-                            <button type="button" onclick="openContextualExport('sensor', 'pdf')" class="btn btn-danger" title="Export filtered sensor log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
-                            <button type="button" onclick="openContextualExport('sensor', 'excel')" class="btn btn-success" title="Export filtered sensor log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
-                            <button type="button" onclick="openContextualExport('sensor', 'csv')" class="btn btn-primary" title="Export filtered sensor log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
-                        </div>
                         <button type="button" class="btn btn-sm btn-manual-entry py-1 px-3" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
                             <i class="fas fa-pen-to-square me-1"></i> Log Manual Entry
                         </button>
@@ -1266,9 +1260,9 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                     <span class="fw-semibold"><i class="fas fa-wheat-awn me-2 text-success"></i>Harvest &amp; Yield Tracking Log</span>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="btn-group btn-group-sm" role="group" aria-label="Export Harvest Yield Log">
-                            <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-danger" title="Export filtered harvest log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
-                            <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-success" title="Export filtered harvest log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
-                            <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-primary" title="Export filtered harvest log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-outline-secondary" title="Export filtered harvest log as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-outline-secondary" title="Export filtered harvest log as Excel (.xlsx)"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                            <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-outline-secondary" title="Export filtered harvest log as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
                         </div>
                         <button type="button" class="btn btn-sm btn-success px-3" data-bs-toggle="modal" data-bs-target="#logHarvestModal">
                             <i class="fas fa-plus me-1"></i> Log Harvest
@@ -1413,13 +1407,13 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('sensor', 'pdf')" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'pdf')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('sensor', 'excel')" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'excel')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('sensor', 'csv')" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                                            <button type="button" onclick="openExportReport('sensor', 'csv')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
                                         </div>
                                     </div>
                                 </form>
@@ -1504,13 +1498,13 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                     </div>
                                     <div class="row g-2">
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('harvest', 'pdf')" class="btn btn-sm btn-danger w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'pdf')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-pdf me-1"></i>PDF</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('harvest', 'excel')" class="btn btn-sm btn-success w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'excel')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-excel me-1"></i>Excel</button>
                                         </div>
                                         <div class="col-4">
-                                            <button type="button" onclick="openExportReport('harvest', 'csv')" class="btn btn-sm btn-primary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
+                                            <button type="button" onclick="openExportReport('harvest', 'csv')" class="btn btn-sm btn-outline-secondary w-100"><i class="fas fa-file-csv me-1"></i>CSV</button>
                                         </div>
                                     </div>
                                 </form>
@@ -1553,14 +1547,7 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
             <div class="card glass-card">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <span class="fw-semibold"><i class="fas fa-chart-line me-2 text-warning"></i>Yield vs. Environmental Correlation Analysis</span>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Export Yield Analytics">
-                            <button type="button" onclick="openContextualExport('harvest', 'pdf')" class="btn btn-outline-danger" title="Export Yield Report as PDF"><i class="fas fa-file-pdf me-1"></i>PDF</button>
-                            <button type="button" onclick="openContextualExport('harvest', 'excel')" class="btn btn-outline-success" title="Export Yield Report as Excel"><i class="fas fa-file-excel me-1"></i>Excel</button>
-                            <button type="button" onclick="openContextualExport('harvest', 'csv')" class="btn btn-outline-primary" title="Export Yield Report as CSV"><i class="fas fa-file-csv me-1"></i>CSV</button>
-                        </div>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="loadCorrelationAnalytics()"><i class="fas fa-sync me-1"></i> Refresh</button>
-                    </div>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="loadCorrelationAnalytics()"><i class="fas fa-sync me-1"></i> Refresh</button>
                 </div>
                 <div class="card-body">
                     <div class="p-2 filter-toolbar-box mb-3">
@@ -2273,7 +2260,7 @@ window.openContextualExport = function(reportType, format) {
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v58') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v61') {
                     caches.delete(name);
                 }
             });
