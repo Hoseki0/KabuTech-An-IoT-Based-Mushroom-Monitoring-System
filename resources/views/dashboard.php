@@ -413,6 +413,101 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
         </div>
         </div>
 
+        <!-- Live Camera Monitoring & Snapshots Gallery (Below Actuators) -->
+        <div class="row g-4 mb-4" id="dashboard-live-camera-row">
+            <div class="col-12">
+                <div class="card glass-card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold"><i class="fas fa-video me-2 text-success"></i>Live Camera</span>
+                            <span id="camera-status-pill" class="camera-overlay-badge" style="font-size:0.7rem; padding: 0.15rem 0.5rem;">
+                                <span id="camera-pulse-indicator" class="camera-pulse-dot connecting"></span>
+                                <span id="camera-status-text">READY</span>
+                            </span>
+                            <span class="badge bg-dark border border-secondary small" id="camera-sensor-check-pill">
+                                <i class="fas fa-thermometer-half text-danger me-1"></i><span id="cam-check-temp">--°C</span> &bull; <i class="fas fa-tint text-info mx-1"></i><span id="cam-check-hum">--%</span>
+                            </span>
+                        </div>
+                        <div class="camera-toolbar">
+                            <div class="btn-group btn-group-sm" role="group" aria-label="Camera view mode">
+                                <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth live video view">
+                                    <i class="fas fa-play-circle me-1"></i>Live View
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1-second photo refresh mode">
+                                    <i class="fas fa-sync me-1"></i>Fast Refresh
+                                </button>
+                            </div>
+                            <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle Camera Light">
+                                <i class="fas fa-lightbulb"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and save photo">
+                                <i class="fas fa-camera me-1"></i>Capture
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleCameraFullscreen()" title="Fullscreen view">
+                                <i class="fas fa-expand"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Refresh camera">
+                                <i class="fas fa-redo-alt"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-body text-center camera-stream-wrap">
+                        <?php
+                        $cameraStreamUrl = config('iot.camera_stream_url', '');
+                        $isCloudCameraMode = empty($cameraStreamUrl);
+                        $cameraSrc = $isCloudCameraMode ? ($base . '/api/camera/live-frame') : ($base . '/api/camera-stream');
+                        ?>
+                        <div class="camera-player-box" id="camera-player-container">
+                            <div class="camera-overlay-top">
+                                <span class="camera-overlay-badge">
+                                    <i class="fas fa-video text-success"></i> Greenhouse Live Camera
+                                </span>
+                                <span class="camera-overlay-badge" id="camera-fps-badge">
+                                    <i class="fas fa-circle text-success" style="font-size: 0.5rem;"></i> <span id="camera-stream-info">Loading…</span>
+                                </span>
+                            </div>
+                            <img id="camera-stream"
+                                 data-src="<?php echo e($cameraSrc); ?>"
+                                 data-cloud-mode="<?php echo $isCloudCameraMode ? '1' : '0'; ?>"
+                                 alt="Chamber Live Camera"
+                                 class="camera-stream-img"
+                                 style="display:none;"
+                                 onload="onCameraStreamLoad(this)"
+                                 onerror="window.cameraStreamError && window.cameraStreamError(this);">
+                        </div>
+                        <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
+                            <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
+                            <h6 class="fw-bold mb-1">Live Camera Standby</h6>
+                            <p class="text-muted small mb-3">
+                                Waiting for live frames from the ESP32-CAM. Make sure the camera is powered on and connected to 2.4 GHz Wi-Fi, then click Refresh.
+                            </p>
+                            <div class="d-flex justify-content-center gap-2 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
+                                    <i class="fas fa-sync me-1"></i> Switch to Fast Refresh
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()">
+                                    <i class="fas fa-redo-alt me-1"></i> Refresh Camera
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12">
+                <div class="card glass-card">
+                    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-semibold"><i class="fas fa-camera me-2 text-danger"></i>Camera Snapshot Gallery</span>
+                        <button class="btn btn-sm btn-danger px-3" onclick="triggerCameraSnapshot()"><i class="fas fa-camera me-1"></i> Capture Snapshot Now</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 mb-0" id="camera-snapshots-grid">
+                            <div class="col-12 text-center text-muted py-4">Loading camera snapshots gallery…</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Real-Time Temperature & Humidity Trends (Streamlined UI) -->
         <div class="row g-4 mb-4">
             <div class="col-12">
@@ -750,101 +845,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Live Camera Monitoring & Snapshots Gallery (Dashboard) -->
-    <div class="row g-4 mt-2" id="dashboard-live-camera-row">
-        <div class="col-12">
-            <div class="card glass-card">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <div class="d-flex align-items-center gap-2">
-                        <span class="fw-semibold"><i class="fas fa-video me-2 text-success"></i>Live Camera</span>
-                        <span id="camera-status-pill" class="camera-overlay-badge" style="font-size:0.7rem; padding: 0.15rem 0.5rem;">
-                            <span id="camera-pulse-indicator" class="camera-pulse-dot connecting"></span>
-                            <span id="camera-status-text">READY</span>
-                        </span>
-                        <span class="badge bg-dark border border-secondary small" id="camera-sensor-check-pill">
-                            <i class="fas fa-thermometer-half text-danger me-1"></i><span id="cam-check-temp">--°C</span> &bull; <i class="fas fa-tint text-info mx-1"></i><span id="cam-check-hum">--%</span>
-                        </span>
-                    </div>
-                    <div class="camera-toolbar">
-                        <div class="btn-group btn-group-sm" role="group" aria-label="Camera view mode">
-                            <button type="button" class="btn btn-outline-secondary active" id="btn-mode-mjpeg" onclick="setCameraMode('mjpeg')" title="Smooth live video view">
-                                <i class="fas fa-play-circle me-1"></i>Live View
-                            </button>
-                            <button type="button" class="btn btn-outline-secondary" id="btn-mode-snapshot" onclick="setCameraMode('snapshot')" title="1-second photo refresh mode">
-                                <i class="fas fa-sync me-1"></i>Fast Refresh
-                            </button>
-                        </div>
-                        <button type="button" class="btn btn-sm btn-outline-warning" id="btn-toggle-flash" onclick="toggleCameraFlash()" title="Toggle Camera Light">
-                            <i class="fas fa-lightbulb"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="triggerCameraSnapshot(this)" title="Capture and save photo">
-                            <i class="fas fa-camera me-1"></i>Capture
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleCameraFullscreen()" title="Fullscreen view">
-                            <i class="fas fa-expand"></i>
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()" title="Refresh camera">
-                            <i class="fas fa-redo-alt"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="card-body text-center camera-stream-wrap">
-                    <?php
-                    $cameraStreamUrl = config('iot.camera_stream_url', '');
-                    $isCloudCameraMode = empty($cameraStreamUrl);
-                    $cameraSrc = $isCloudCameraMode ? ($base . '/api/camera/live-frame') : ($base . '/api/camera-stream');
-                    ?>
-                    <div class="camera-player-box" id="camera-player-container">
-                        <div class="camera-overlay-top">
-                            <span class="camera-overlay-badge">
-                                <i class="fas fa-video text-success"></i> Greenhouse Live Camera
-                            </span>
-                            <span class="camera-overlay-badge" id="camera-fps-badge">
-                                <i class="fas fa-circle text-success" style="font-size: 0.5rem;"></i> <span id="camera-stream-info">Loading…</span>
-                            </span>
-                        </div>
-                        <img id="camera-stream"
-                             data-src="<?php echo e($cameraSrc); ?>"
-                             data-cloud-mode="<?php echo $isCloudCameraMode ? '1' : '0'; ?>"
-                             alt="Chamber Live Camera"
-                             class="camera-stream-img"
-                             style="display:none;"
-                             onload="onCameraStreamLoad(this)"
-                             onerror="window.cameraStreamError && window.cameraStreamError(this);">
-                    </div>
-                    <div id="camera-offline" class="camera-offline-msg mt-3" style="display:none;">
-                        <i class="fas fa-video-slash text-muted fa-3x mb-3"></i>
-                        <h6 class="fw-bold mb-1">Live Camera Standby</h6>
-                        <p class="text-muted small mb-3">
-                            Waiting for live frames from the ESP32-CAM. Make sure the camera is powered on and connected to 2.4 GHz Wi-Fi, then click Refresh.
-                        </p>
-                        <div class="d-flex justify-content-center gap-2 flex-wrap">
-                            <button type="button" class="btn btn-sm btn-primary" onclick="setCameraMode('snapshot')">
-                                <i class="fas fa-sync me-1"></i> Switch to Fast Refresh
-                            </button>
-                            <button type="button" class="btn btn-sm btn-outline-secondary" onclick="retryCameraStream()">
-                                <i class="fas fa-redo-alt me-1"></i> Refresh Camera
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 mb-4">
-            <div class="card glass-card">
-                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <span class="fw-semibold"><i class="fas fa-camera me-2 text-danger"></i>Camera Snapshot Gallery</span>
-                    <button class="btn btn-sm btn-danger px-3" onclick="triggerCameraSnapshot()"><i class="fas fa-camera me-1"></i> Capture Snapshot Now</button>
-                </div>
-                <div class="card-body">
-                    <div class="row g-3 mb-3" id="camera-snapshots-grid">
-                        <div class="col-12 text-center text-muted py-4">Loading camera snapshots gallery…</div>
                     </div>
                 </div>
             </div>
