@@ -862,64 +862,6 @@ $isUserAdmin = $currentUser ? $currentUser->isAdmin() : false;
                         <span class="fw-semibold"><i class="fas fa-database me-2 text-info"></i>Sensor Readings</span>
                         <small class="text-muted d-none" id="history-subtitle"></small>
                     </div>
-                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-manual-entry py-1 px-3" data-bs-toggle="collapse" data-bs-target="#historyManualSensorCollapse" aria-expanded="false" aria-controls="historyManualSensorCollapse">
-                            <i class="fas fa-pen-to-square me-1"></i> Log Manual Entry
-                        </button>
-                    </div>
-                </div>
-                <div class="collapse border-bottom border-secondary" id="historyManualSensorCollapse">
-                    <div class="card-body" style="background: rgba(16, 185, 129, 0.06);">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-                            <span class="small fw-bold"><i class="fas fa-pen-to-square me-1 text-warning"></i>Manual Entry — Record Temperature &amp; Humidity</span>
-                            <div class="d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="fillManualSensorFromLive('history')" title="Auto-fill current live sensor values">
-                                    <i class="fas fa-wand-magic-sparkles me-1"></i>Use Live Reading
-                                </button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="closeCollapsePanel('historyManualSensorCollapse')" title="Close manual reading form">
-                                    <i class="fas fa-times me-1"></i>Close
-                                </button>
-                            </div>
-                        </div>
-                        <form id="historyManualSensorForm" class="row g-2 align-items-end">
-                            <div class="col-md-3 col-6">
-                                <label for="manual-temp-history" class="form-label small mb-1"><i class="fas fa-thermometer-half text-danger me-1"></i>Temperature (°C)</label>
-                                <input type="number" id="manual-temp-history" class="form-control form-control-sm" step="0.1" min="-10" max="60" placeholder="e.g. 24.5" required>
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hum-history" class="form-label small mb-1"><i class="fas fa-tint text-info me-1"></i>Humidity (%)</label>
-                                <input type="number" id="manual-hum-history" class="form-control form-control-sm" step="0.1" min="0" max="100" placeholder="e.g. 88.0" required>
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-box-history" class="form-label small mb-1">Greenhouse</label>
-                                <select id="manual-box-history" class="form-select form-select-sm">
-                                    <option value="box_a">Greenhouse A</option>
-                                    <option value="box_b">Greenhouse B</option>
-                                    <option value="box_c">Greenhouse C</option>
-                                </select>
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-tmin-history" class="form-label small mb-1">Min Temp to Maintain (°C)</label>
-                                <input type="number" id="manual-tmin-history" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 20.0">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-tmax-history" class="form-label small mb-1">Max Temp to Maintain (°C)</label>
-                                <input type="number" id="manual-tmax-history" class="form-control form-control-sm" step="0.5" min="5" max="45" placeholder="e.g. 26.0">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hmin-history" class="form-label small mb-1">Min Humidity to Maintain (%)</label>
-                                <input type="number" id="manual-hmin-history" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 80">
-                            </div>
-                            <div class="col-md-3 col-6">
-                                <label for="manual-hmax-history" class="form-label small mb-1">Max Humidity to Maintain (%)</label>
-                                <input type="number" id="manual-hmax-history" class="form-control form-control-sm" step="1" min="20" max="100" placeholder="e.g. 95">
-                            </div>
-                            <div class="col-md-3 col-6 d-flex gap-1">
-                                <button type="submit" class="btn btn-sm btn-success flex-grow-1"><i class="fas fa-check me-1"></i> Save Reading</button>
-                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="closeCollapsePanel('historyManualSensorCollapse')">Cancel</button>
-                            </div>
-                        </form>
-                    </div>
                 </div>
                 <div class="card-body p-0">
                     <div class="p-3">
@@ -2260,7 +2202,7 @@ window.openContextualExport = function(reportType, format) {
     if ('caches' in window) {
         caches.keys().then(function(names) {
             names.forEach(function(name) {
-                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v61') {
+                if (name.indexOf('kabutech-static-') === 0 && name !== 'kabutech-static-v62') {
                     caches.delete(name);
                 }
             });
